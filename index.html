@@ -896,6 +896,7 @@ body.chat-mode.typing .chat .comp,body.chat-mode.typing .dm-chat .comp{margin-bo
   </section>
 </main>
 
+<button type="button" class="chat-home" id="chatHome" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
 <nav class="dock" id="dock" hidden aria-label="Navigation"><svg class="cd-defs" width="0" height="0" aria-hidden="true"><filter id="cair-bias" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage x="0" y="0" width="100" height="78" preserveAspectRatio="none" result="p"/><feDisplacementMap in="SourceGraphic" in2="p" scale="-30" xChannelSelector="R" yChannelSelector="G"/></filter></svg><div class="cd-kaca"></div><div class="cd-lensa" aria-hidden="true"><div class="cd-perbesar"></div></div><div class="cd-isi"><button data-t="beranda" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
   <button data-t="tugas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 9l2 2 4-4M8 16h8"/></svg><span>Tasks</span><i class="dot" id="dotTugas" hidden></i></button>
   <button data-t="fokus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span>Focus</span></button>
@@ -1518,10 +1519,10 @@ function hapusChat(m){var id=String(m.id||'');
  if(DEMO&&id.charAt(0)!=='d'){var g=chG();delete g.msgs[id];chSave();CHSIG='';grup();return}
  return D.remove('groups/'+S.gid+'/chat/'+id.slice(1)).then(function(){if(STO&&m.imgPath)STO.ref(m.imgPath).delete().catch(function(){})})}
 function chScr(){var f=$('#feed'),near=f.scrollHeight-f.scrollTop-f.clientHeight<90;if(near)CHUN=0;$('#chDown').hidden=near;$('#chBadge').hidden=!CHUN;$('#chBadge').textContent=CHUN}
-function grup(){var solo=S.gid==='_solo';if($('#grupJudul'))$('#grupJudul').textContent=solo?'Group':(S.meta&&S.meta.name)||'Group';if($('#chatGroupName'))$('#chatGroupName').textContent=solo?'Study group':(S.meta&&S.meta.name)||'Study group';renderChatPeople();if($('#dmIsi')&&!$('#dmIsi').hidden)return;$('#grupKosong').hidden=!solo;$('#grupIsi').hidden=solo;if(solo)return;
+function grup(){var solo=S.gid==='_solo';if($('#grupJudul'))$('#grupJudul').textContent=solo?'Group':(S.meta&&S.meta.name)||'Group';if($('#chatGroupName'))$('#chatGroupName').textContent=solo?'Study group':(S.meta&&S.meta.name)||'Study group';if($('#groupChatTitle'))$('#groupChatTitle').textContent=solo?'Group chat':(S.meta&&S.meta.name)||'Group chat';renderChatPeople();if($('#dmIsi')&&!$('#dmIsi').hidden)return;$('#grupKosong').hidden=!solo;$('#grupIsi').hidden=solo;if(solo)return;
  if(S.tab!=='grup')CHSHOWN=false;
  chSeed();chRead();
- var f=$('#feed'),it=chItems(),ms=members(),sig=S.gid+'|'+(TYP?TYP.uid:'')+'|'+it.map(function(m){return m.id+(m.st||'')+(m.gone?'x':'')}).join();
+ var f=$('#feed'),it=chItems(),ms=members(),sig=S.gid+'|'+ms.map(function(m){return m.uid+':'+m.name}).join()+'|'+(TYP?TYP.uid:'')+'|'+it.map(function(m){return m.id+(m.st||'')+(m.gone?'x':'')}).join();
  var sub=$('#chSub');sub.textContent=TYP?usr(TYP.uid).name+' is typing…':ms.map(function(m){return m.uid===S.uid?'You':m.name}).join(', ');sub.classList.toggle('typ',!!TYP);
  if(sig===CHSIG){if(S.tab==='grup'&&!CHSHOWN){f.scrollTop=f.scrollHeight;CHSHOWN=true;chScr()}return}
  var near=!CHSHOWN||f.scrollHeight-f.scrollTop-f.clientHeight<90,old=CHN;
@@ -1643,7 +1644,11 @@ function kirimDM(v){var q=DMUID,msg={from:S.uid,text:v,ts:Date.now()},last={from
    D.push('dms/'+S.uid+'/'+q,r).then(function(){D.set('dmlast/'+S.uid+'/'+q,{from:q,text:r.text,ts:r.ts})})},1400)})}
 function waBuka(on){document.body.classList.toggle('wa-room',on)}
 function showGroupChat(){DMUID=null;$('#dmIsi').hidden=true;$('#grupIsi').hidden=S.gid==='_solo';$('#grupKosong').hidden=S.gid!=='_solo';$('#chatGroupBtn').classList.add('active');renderChatPeople();if(S.gid!=='_solo')grup()}
-function dmPasang(){var g=$('#chatGroupBtn'),f=$('#dmForm'),i=$('#dmInput'),search=$('#chatSearch');if(g)g.onclick=function(){waBuka(true);showGroupChat();if(typeof CHSHOWN!=='undefined')setTimeout(function(){var f=$('#feed');f.scrollTop=f.scrollHeight},60)};$$('#tab-grup .ch-head').forEach(function(x){x.insertBefore(h('button',{type:'button',class:'wa-back','aria-label':'Back to chats',text:'‹',onclick:function(){waBuka(false);showGroupChat()}}),x.firstChild)});var dc=$('#dmClear');if(dc){var cs=0,ct;dc.onclick=function(){if(!DMUID)return;if(!cs){cs=1;dc.textContent='Sure?';ct=setTimeout(function(){cs=0;dc.textContent='Clear'},3500);return}clearTimeout(ct);cs=0;dc.textContent='Clear';bersihDM().catch(function(){toast('Couldn\'t delete history')})}}if(f)f.onsubmit=function(e){e.preventDefault();var v=i.value.trim().slice(0,500);if(!v||!DMUID)return;i.value='';kirimDM(v).catch(function(){i.value=v;toast('Message not sent. Make sure you\'re still friends & online.')})};if(i)i.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();f.requestSubmit()}});if(search)search.oninput=function(){var q=search.value.toLowerCase();$$('.chat-person').forEach(function(b){b.hidden=!b.textContent.toLowerCase().includes(q)})};$('#newChatBtn').onclick=function(){var first=chatPeopleData()[0];if(first)bukaDM(first);else toast('Add a friend by username first')};renderChatPeople()}
+function chatPasangInfo(){var kp=$('#grupIsi .ch-head');if(kp){kp.classList.add('bisa-info');kp.tabIndex=0;kp.setAttribute('role','button');kp.setAttribute('aria-label','Group info');
+  kp.addEventListener('click',function(e){if(!e.target.closest('.wa-back'))sheetGrup()});
+  kp.addEventListener('keydown',function(e){if(e.target===kp&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sheetGrup()}})}
+ var hm=$('#chatHome');if(hm)hm.onclick=function(){buka('beranda')}}
+function dmPasang(){chatPasangInfo();var g=$('#chatGroupBtn'),f=$('#dmForm'),i=$('#dmInput'),search=$('#chatSearch');if(g)g.onclick=function(){waBuka(true);showGroupChat();if(typeof CHSHOWN!=='undefined')setTimeout(function(){var f=$('#feed');f.scrollTop=f.scrollHeight},60)};$$('#tab-grup .ch-head').forEach(function(x){x.insertBefore(h('button',{type:'button',class:'wa-back','aria-label':'Back to chats',text:'‹',onclick:function(){waBuka(false);showGroupChat()}}),x.firstChild)});var dc=$('#dmClear');if(dc){var cs=0,ct;dc.onclick=function(){if(!DMUID)return;if(!cs){cs=1;dc.textContent='Sure?';ct=setTimeout(function(){cs=0;dc.textContent='Clear'},3500);return}clearTimeout(ct);cs=0;dc.textContent='Clear';bersihDM().catch(function(){toast('Couldn\'t delete history')})}}if(f)f.onsubmit=function(e){e.preventDefault();var v=i.value.trim().slice(0,500);if(!v||!DMUID)return;i.value='';kirimDM(v).catch(function(){i.value=v;toast('Message not sent. Make sure you\'re still friends & online.')})};if(i)i.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();f.requestSubmit()}});if(search)search.oninput=function(){var q=search.value.toLowerCase();$$('.chat-person').forEach(function(b){b.hidden=!b.textContent.toLowerCase().includes(q)})};$('#newChatBtn').onclick=function(){var first=chatPeopleData()[0];if(first)bukaDM(first);else toast('Add a friend by username first')};renderChatPeople()}
 
 /* ============ profil ============ */
 function profileSave(){ls('lk-profile-'+S.uid,S.profile||{});}
@@ -1732,8 +1737,12 @@ function sheetBuat(){if(punyaGrup()){toast(SATU);return}var inp=h('input',{place
 function gabung(g){g=(g||'').trim().toUpperCase();if(punyaGrup()&&!S.groups[g])return Promise.reject(new Error(SATU));return D.joinGroup(g,S.uid,{name:S.me.name,color:S.me.color}).then(function(r){if(!r.ok){var e=new Error(r.reason==='full'?'The group is full (max 10 members).':r.reason==='notfound'?'Group code not found.':'Couldn\'t join the group.');e.reason=r.reason;throw e}return D.set('mine/'+S.uid+'/groups/'+g,true)}).then(function(){S.gid=g;ls('lk-gid',g);return true})}
 function sheetGabung(){if(punyaGrup()){toast(SATU);return}var inp=h('input',{placeholder:'Group code',maxlength:12,style:'text-transform:uppercase'}),err=h('div',{class:'err'});
  sheet('Join group',[h('label',{class:'fld'},'Group code',inp),err,h('button',{class:'btn',onclick:function(){if(!inp.value.trim())return;gabung(inp.value).then(function(){tutupSheet();buka('grup')}).catch(function(e){err.textContent=e&&e.message||'Code not found or can\'t be used.'})},text:'Join'})],'gabung')}
+function formNamaGrup(){var g=S.gid,inp=h('input',{value:(S.meta&&S.meta.name)||'',maxlength:30,'aria-label':'Group name'}),err=h('div',{class:'err'});
+ return h('form',{onsubmit:function(e){e.preventDefault();var n=inp.value.trim();err.textContent='';if(!n){err.textContent='Give it a name first';return}
+   D.set('groups/'+g+'/meta/name',n).then(function(){if(S.gid!==g)return;S.meta=Object.assign({},S.meta,{name:n});var j=$('#ov .sh-head b');if(j)j.textContent=n;render();grup();toast('Group name updated')}).catch(function(){err.textContent='Couldn\'t rename the group (check database rules).'})}},
+  h('div',{class:'sec',text:'Group name'}),h('div',{class:'add'},inp,h('button',{class:'btn',type:'submit',text:'Save'})),err)}
 function sheetGrup(){var ids=Object.keys(S.groups),box=h('div');
- if(S.gid!=='_solo')box.append(h('div',{},h('div',{class:'sec',text:'Group code (share with friends)'}),kodeBox(S.gid)),h('div',{class:'sec',text:'Members ('+members().length+')'}),members().map(function(m){return h('div',{class:'li',style:m.uid===S.uid?null:'cursor:pointer',onclick:m.uid===S.uid?null:function(){sheetProfilTeman(m.uid)}},av(m,true),h('div',{},h('b',{text:m.name+(m.uid===S.uid?' (you)':'')}),h('small',{text:(S.meta&&S.meta.owner===m.uid)?'Creator':'Member'})))}));
+ if(S.gid!=='_solo')box.append(formNamaGrup(),h('div',{},h('div',{class:'sec',text:'Group code (share with friends)'}),kodeBox(S.gid)),h('div',{class:'sec',text:'Members ('+members().length+')'}),h('div',{},members().map(function(m){return h('div',{class:'li',style:m.uid===S.uid?null:'cursor:pointer',onclick:m.uid===S.uid?null:function(){sheetProfilTeman(m.uid)}},av(m,true),h('div',{},h('b',{text:m.name+(m.uid===S.uid?' (you)':'')}),h('small',{text:(S.meta&&S.meta.owner===m.uid)?'Creator':'Member'})))}).reduce(function(f,e){f.appendChild(e);return f},document.createDocumentFragment())));
  box.append(h('div',{class:'row'},S.gid==='_solo'?h('button',{class:'btn',onclick:sheetBuat,text:'Create group'}):null,S.gid==='_solo'?h('button',{class:'btn gh',onclick:sheetGabung,text:'Join'}):null,S.gid!=='_solo'?h('button',{class:'btn gh',onclick:function(){if(!confirm('Leave this group?'))return;var g=S.gid;flush();ikut(false);D.remove('groups/'+g+'/members/'+S.uid).then(function(){return D.remove('mine/'+S.uid+'/groups/'+g)}).then(function(){S.gid='_solo';ls('lk-gid','_solo');pantauGrup();tutupSheet();render()})},text:'Leave group'}):null));
  sheet(S.gid==='_solo'?'Group':(S.meta&&S.meta.name)||'Group',box,'grup')}
 
@@ -2244,5 +2253,22 @@ body.no-group .app>.tab,body.no-group .dock,body.no-group #pulau{display:none!im
  body.wa-room #tab-grup .chat-main>#grupIsi.chat:not([hidden]),body.wa-room #tab-grup .chat-main>#dmIsi.chat:not([hidden]){height:auto!important;max-height:none!important;min-height:0!important;flex:1 1 0!important;margin:0!important}
  body.wa-room .dock,body.wa-room .top,body.wa-room #pulau{display:none!important}
 }
+</style>
+<style id="chat-ringkas">
+/* chat langsung di bawah profil, dock jadi tombol home */
+.chat-home{display:none}
+body.chat-mode .chat-topbar,body.chat-mode #tab-grup .chat-topbar{display:none!important}
+body.chat-mode .dock{display:none!important}
+body.chat-mode .chat-home{display:grid;place-items:center;position:fixed;z-index:50;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(12px + var(--bot));width:52px;height:52px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:#1f2c33;color:#fff;box-shadow:0 8px 20px -8px #000;cursor:pointer;animation:jadiHome .35s cubic-bezier(.3,.8,.3,1)}
+.chat-home svg{width:24px;height:24px}
+body.chat-mode.no-group .chat-home{display:none}
+@keyframes jadiHome{from{transform:translateX(calc(50vw - 40px)) scaleX(4);opacity:.3}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){body.chat-mode .chat-home{animation:none}}
+body.chat-mode #tab-grup .chat-sidebar{padding-bottom:calc(76px + var(--bot))!important}
+body.chat-mode #tab-grup .chat-main>.chat{padding-bottom:var(--bot)!important}
+#tab-grup .ch-head.bisa-info{cursor:pointer}
+#tab-grup .ch-head.bisa-info:after{content:'›';margin-left:auto;font-size:24px;color:var(--wa-mute)}
+#tab-grup .ch-head.bisa-info:hover{filter:brightness(1.12)}
+@media(max-width:719px){body.wa-room .chat-home{display:none!important}}
 </style>
 </body></html>
