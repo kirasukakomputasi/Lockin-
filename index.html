@@ -1405,7 +1405,7 @@ function beranda(){var h0=new Date().getHours();$('#sapa').textContent=(h0<11?'G
    x.p.n?h('div',{},h('div',{class:'mt'},h('span',{text:'Tasks'}),h('b',{text:x.p.d+'/'+x.p.n+' done'})),h('div',{class:'bar st'},h('i',{class:'ok',style:'width:'+pc+'%'}),h('i',{class:'wt',style:'width:'+(x.p.pend/x.p.n*100)+'%'}))):null,
    x.p.n?ul:null,x.p.n>4?h('div',{class:'more',text:'+'+(x.p.n-4)+' more'}):null,
    h('div',{class:'mem-actions'},isMe?h('button',{class:'btn gh sm mem-setor',onclick:sheetSetor,text:'📤 Share progress'}):null,(!isMe&&(S.gid!=='_solo')&&(!x.p.n||x.p.open))?h('button',{class:'btn gh sm',onclick:function(){colek(m)},text:'👋 Poke'}):null));
-  var lb=isMe?(S.profile&&S.profile.bg):BGC[m.uid];if(lb){card.classList.add('has-bg');card.style.backgroundImage='linear-gradient(180deg,rgba(7,24,13,.42),rgba(7,24,13,.84)),url(\"'+lb+'\")'}
+  var lb=isMe?(S.profile&&S.profile.bg):BGC[m.uid];if(lb){card.classList.add('has-bg');var tn=document.documentElement.getAttribute('data-tema')==='gelap'?'8,8,10':'7,24,13';card.style.backgroundImage='linear-gradient(180deg,rgba('+tn+',.42),rgba('+tn+',.84)),url(\"'+lb+'\")'}
   bd.append(card)});}
 function alertTugas(){return h('div',{class:'alert'},h('span',{class:'e',text:'⚠️'}),h('div',{},h('b',{text:'You have no tasks today'}),h('span',{text:'Write at least one to-do before you start focusing.'})),h('button',{class:'btn sm',onclick:function(){buka('tugas');setTimeout(function(){$('#inpTugas').focus()},50)},text:'Add'}))}
 /* ============ tugas kolaboratif: status + persetujuan teman (tahap 2) ============ */
@@ -2462,8 +2462,8 @@ html[data-tema="gelap"] .dock .cd-lensa{background:rgba(26,26,26,.5)!important}
 html[data-tema="gelap"] .card:not(.chat){background:rgba(20,20,20,.5)!important}
 html[data-tema="gelap"] .sheet{background:#282828!important}
 html[data-tema="gelap"] .ov{background:rgba(10,10,10,.62)!important}
-html[data-tema="gelap"] .profile-hero{background:linear-gradient(145deg,#323232,#131313)!important}
-html[data-tema="gelap"] .profile-avatar{background:linear-gradient(135deg,#a6ffc4,#626262)!important}
+html[data-tema="gelap"] .profile-hero{background:linear-gradient(145deg,#323232,#131313)}
+html[data-tema="gelap"] .profile-avatar{background:linear-gradient(135deg,#a6ffc4,#626262)}
 html[data-tema="gelap"] .profile-stats{background:rgba(255,255,255,0.14)!important}
 html[data-tema="gelap"] #pulau{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.12),0 12px 30px -12px rgba(8,8,8,.7)!important}
 html[data-tema="gelap"] #pulau .pl-pilih button[aria-pressed="true"]{color:#141414!important}
@@ -2479,13 +2479,13 @@ html[data-tema="gelap"] #tab-beranda>#alertBox .alert{background:rgba(37,37,37,.
 html[data-tema="gelap"] #tab-beranda .sum>.card{background:linear-gradient(145deg,rgba(39,39,39,.88),rgba(83,83,83,.52))!important}
 html[data-tema="gelap"] #tab-beranda .sum>.card:nth-child(2){background:linear-gradient(145deg,rgba(45,45,45,.86),rgba(255,255,255,0.14))!important}
 html[data-tema="gelap"] #tab-beranda>.card:has(#board){background:rgba(22,22,22,.67)!important}
-html[data-tema="gelap"] #tab-beranda #board .mem{background:linear-gradient(145deg,rgba(42,42,42,.86),rgba(24,24,24,.74))!important}
-html[data-tema="gelap"] #tab-beranda #board .mem.me{background:linear-gradient(145deg,rgba(56,56,56,.92),rgba(29,29,29,.78))!important}
+html[data-tema="gelap"] #tab-beranda #board .mem{background:linear-gradient(145deg,rgba(42,42,42,.86),rgba(24,24,24,.74))}
+html[data-tema="gelap"] #tab-beranda #board .mem.me{background:linear-gradient(145deg,rgba(56,56,56,.92),rgba(29,29,29,.78))}
 html[data-tema="gelap"] #tab-beranda>.row:last-child .btn{color:#1b1b1b!important}
 html[data-tema="gelap"] .chat-workspace{background:rgba(18,18,18,.68)!important}
-html[data-tema="gelap"] .chat-person .thread-icon{background:linear-gradient(135deg,#4c4c4c,#73b98d)!important}
+html[data-tema="gelap"] .chat-person .thread-icon{background:linear-gradient(135deg,#4c4c4c,#73b98d)}
 html[data-tema="gelap"] .chat-person .thread-icon:after{border:2px solid #272727!important}
-html[data-tema="gelap"] .dm-avatar{background:linear-gradient(135deg,#4c4c4c,#74cf98)!important}
+html[data-tema="gelap"] .dm-avatar{background:linear-gradient(135deg,#4c4c4c,#74cf98)}
 html[data-tema="gelap"] .dm-bubble.me{background:linear-gradient(135deg,#5f5f5f,#464646)!important}
 html[data-tema="gelap"] .chat-mode .chat-topbar{background:rgba(18,18,18,.82)!important}
 html[data-tema="gelap"] .chat-mode .chat-workspace{background:rgba(18,18,18,.72)!important}
@@ -2507,7 +2507,8 @@ html[data-tema="gelap"] #mnPop{background:rgba(23,23,23,.96)!important}
 /* ===== DARK MODE v2: semua ikut gelap, tanpa latar hijau; kaca putih netral ===== */
 html[data-tema="gelap"]{--bg:#0b0d10;--on-pri:#111214;--card:rgba(255,255,255,.09);--soft:rgba(255,255,255,.09);--line:rgba(255,255,255,.16);--gedge:rgba(255,255,255,.26);--gline:rgba(255,255,255,.14);color-scheme:dark}
 html[data-tema="gelap"] body{background:#0b0d10!important;text-shadow:none!important}
-html[data-tema="gelap"] #cair-bg{display:none!important}
+html[data-tema="gelap"] #cair-bg i:not(.cus){display:none!important}
+html[data-tema="gelap"] #cair-bg::after{background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.38) 40%,rgba(0,0,0,.38) 70%,rgba(0,0,0,.58))!important}
 html[data-tema="gelap"] h1,html[data-tema="gelap"] h2,html[data-tema="gelap"] p,html[data-tema="gelap"] small,html[data-tema="gelap"] .mt,html[data-tema="gelap"] .sec{text-shadow:none!important}
 html[data-tema="gelap"] .top::before{background:linear-gradient(rgba(11,13,16,.92),rgba(11,13,16,.72) 68%,transparent)!important}
 html[data-tema="gelap"] .card,html[data-tema="gelap"] .rep{background:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.06) 45%,rgba(255,255,255,.10))!important;border-color:rgba(255,255,255,.22)!important;-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);box-shadow:inset 1px 1.5px 0 rgba(255,255,255,.35),inset -1px -1px 0 rgba(255,255,255,.1),0 22px 46px -26px #000!important}
