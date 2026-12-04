@@ -875,6 +875,7 @@ body.chat-mode.typing .chat .comp,body.chat-mode.typing .dm-chat .comp{margin-bo
         <div id="grupKosong" class="card empty" hidden><div style="font-size:38px">👥</div><h3>No group yet</h3><p>Create a group and invite friends, or join with a code.</p><div class="row" style="justify-content:center"><button class="btn" id="btnBuat">Create group</button><button class="btn gh" id="btnGabung">Join</button></div></div>
         <div id="grupIsi" class="card chat">
           <div class="ch-head"><div class="stack" id="chStack"></div><div><b id="groupChatTitle">Group chat</b><small id="chSub"></small></div><span class="chat-online">● Active</span></div>
+          <div class="absen" id="absen" hidden></div>
           <div class="fwrap"><div class="feed" id="feed" role="log" aria-live="polite" aria-label="Group chat"></div>
             <button type="button" class="tobot" id="chDown" hidden aria-label="Jump to latest message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><i id="chBadge" hidden></i></button></div>
           <div class="pv" id="chPrev" hidden></div>
@@ -1266,7 +1267,9 @@ var TM={mode:'fokus',len:1500,flen:1500,end:0,left:1500};
 function timer(){return S.timer||TM}
 function members(){var o=[];Object.keys(S.members||{}).forEach(function(u){var m=S.members[u];o.push({uid:u,name:m.name||'?',color:m.color})});o.sort(function(a,b){return a.uid===S.uid?-1:b.uid===S.uid?1:a.name.localeCompare(b.name)});return o}
 function secOf(u,d){var m=S.minutes[d||dayKey()];return Math.round((m&&m[u])||0)+(u===S.uid&&S.pend&&(d||dayKey())===dayKey()?Math.floor(S.pend):0)}
-function streak(){var ms=members();if(ms.length<2)return 0;var n=0;function ok(d){return ms.every(function(m){if(secOf(m.uid,d)<TARGET)return false;var own=Object.keys(S.todos[m.uid]||{}).map(function(k){return S.todos[m.uid][k]}).filter(function(t){return t&&t.day===d});return own.length>0&&own.every(function(t){return evalT(t,m.uid).st==='approved'})})}
+function wajibBelajar(ms,d){var sejak=function(m){return (S.members[m.uid]||{}).since};var w=ms.filter(function(m){var x=sejak(m);return !x||x<d});
+ if(w.length<2)w=ms.filter(function(m){var x=sejak(m);return !x||x<=d});return w.length<2?[]:w}
+function streak(){var ms=members();if(ms.length<2)return 0;var n=0;function ok(d){var w=wajibBelajar(ms,d);return w.length>0&&w.every(function(m){if(secOf(m.uid,d)<TARGET)return false;var own=Object.keys(S.todos[m.uid]||{}).map(function(k){return S.todos[m.uid][k]}).filter(function(t){return t&&t.day===d});return own.length>0&&own.every(function(t){return evalT(t,m.uid).st==='approved'})})}
  var t=dayKey(),d=ok(t)?t:dayAdd(t,-1);while(ok(d)){n++;d=dayAdd(d,-1)}return n}
 function myLog(d){return Math.max(S.log[d]||0,secOf(S.uid,d))}
 
@@ -1307,7 +1310,7 @@ function pantauGrup(){S.sub.forEach(function(f){f()});S.sub=[];var g=S.gid;S.wat
  var P='groups/'+g+'/';function w(k,fn,lim){S.sub.push(D.on(P+k,function(v){if(S.watchGid!==g)return;fn(v);render()},lim))}
  w('meta',function(v){S.meta=v});w('members',function(v){S.members=v||{}});w('minutes',function(v){S.minutes=v||{}});w('todos',function(v){S.todos=v||{}});w('joined',function(v){S.joined=v||{}});w('timer',function(v){S.timer=v;S.last=Date.now()});
  w('chat',function(v){var old=S.chat;S.chat=v||{};Object.keys(S.chat).forEach(function(k){var m=S.chat[k];if(!old[k]&&m.type==='colek'&&m.to===S.uid&&m.ts>S.load&&m.uid!==S.uid){toast('👋 '+m.name+' poked you: let\'s lock in!');try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}})},60);
- if(g!=='_solo')D.get(P+'members/'+S.uid).then(function(m){if(m)return;return D.joinGroup(g,S.uid,{name:S.me.name,color:S.me.color}).then(function(r){if(!r.ok){toast(r.reason==='full'?'The group is full (max 10 members).':'Group membership not found.');D.remove('mine/'+S.uid+'/groups/'+g);S.gid='_solo';ls('lk-gid','_solo');pantauGrup()}})}).catch(function(){toast('Couldn\'t load group membership')});}
+ if(g!=='_solo')D.get(P+'members/'+S.uid).then(function(m){if(m)return;return D.joinGroup(g,S.uid,{name:S.me.name,color:S.me.color,since:dayKey()}).then(function(r){if(!r.ok){toast(r.reason==='full'?'The group is full (max 10 members).':'Group membership not found.');D.remove('mine/'+S.uid+'/groups/'+g);S.gid='_solo';ls('lk-gid','_solo');pantauGrup()}})}).catch(function(){toast('Couldn\'t load group membership')});}
 
 /* ============ timer bersama ============ */
 function sisa(){var t=timer();return t.end?Math.max(0,(t.end-Date.now())/1000):(t.left!=null?t.left:t.len)}
@@ -1519,7 +1522,36 @@ function hapusChat(m){var id=String(m.id||'');
  if(DEMO&&id.charAt(0)!=='d'){var g=chG();delete g.msgs[id];chSave();CHSIG='';grup();return}
  return D.remove('groups/'+S.gid+'/chat/'+id.slice(1)).then(function(){if(STO&&m.imgPath)STO.ref(m.imgPath).delete().catch(function(){})})}
 function chScr(){var f=$('#feed'),near=f.scrollHeight-f.scrollTop-f.clientHeight<90;if(near)CHUN=0;$('#chDown').hidden=near;$('#chBadge').hidden=!CHUN;$('#chBadge').textContent=CHUN}
-function grup(){var solo=S.gid==='_solo';if($('#grupJudul'))$('#grupJudul').textContent=solo?'Group':(S.meta&&S.meta.name)||'Group';if($('#chatGroupName'))$('#chatGroupName').textContent=solo?'Study group':(S.meta&&S.meta.name)||'Study group';if($('#groupChatTitle'))$('#groupChatTitle').textContent=solo?'Group chat':(S.meta&&S.meta.name)||'Group chat';renderChatPeople();if($('#dmIsi')&&!$('#dmIsi').hidden)return;$('#grupKosong').hidden=!solo;$('#grupIsi').hidden=solo;if(solo)return;
+var ABSEN_BUKA=4,ABSEN_TUTUP=7,ABSEN_KIRIM=false;
+function jamWIB(ts){return new Date((ts||Date.now())+7*36e5).toISOString().slice(11,16)}
+function streakBangun(u){var b=(S.members[u]||{}).bangun;if(!b)return 0;var d=dayKey(),n=b.n||1;if(b.d===d)return n;return b.d===dayAdd(d,-1)&&+jamWIB().slice(0,2)<ABSEN_TUTUP?n:0}
+function wajibAbsen(ms){var d=dayKey(),w=ms.filter(function(m){var x=(S.members[m.uid]||{}).since;return !x||x<d});return w.length?w:ms}
+function grupTerakhir(ms){var r={g:0,gd:''};ms.forEach(function(m){var b=(S.members[m.uid]||{}).bangun;if(b&&b.gd&&(b.gd>r.gd||(b.gd===r.gd&&b.g>r.g)))r={g:b.g,gd:b.gd}});return r}
+function lengkapHariIni(ms){var d=dayKey();return wajibAbsen(ms).every(function(m){var b=(S.members[m.uid]||{}).bangun;return b&&b.d===d})}
+function streakBangunGrup(ms){var r=grupTerakhir(ms),d=dayKey(),kemarin=r.gd===dayAdd(d,-1);
+ if(r.gd===d)return r.g;if(lengkapHariIni(ms))return (kemarin?r.g:0)+1;return kemarin&&+jamWIB().slice(0,2)<ABSEN_TUTUP?r.g:0}
+var GRUP_SIMPAN='';
+function simpanStreakGrup(ms){var d=dayKey(),b=(S.members[S.uid]||{}).bangun,kunci=S.gid+d;if(!b||b.d!==d||GRUP_SIMPAN===kunci||grupTerakhir(ms).gd===d||!lengkapHariIni(ms))return;
+ GRUP_SIMPAN=kunci;var baru=Object.assign({},b,{g:streakBangunGrup(ms),gd:d});
+ D.set('groups/'+S.gid+'/members/'+S.uid+'/bangun',baru).then(function(){if(S.members[S.uid])S.members[S.uid].bangun=baru;absen()}).catch(function(){GRUP_SIMPAN=''})}
+function absen(){var el=$('#absen');if(!el)return;var jm=+jamWIB().slice(0,2),d=dayKey(),ms=members();
+ if(!S.gid||S.gid==='_solo'||jm<ABSEN_BUKA||!ms.length){el.hidden=true;return}
+ simpanStreakGrup(ms);
+ var data=function(u){var b=(S.members[u]||{}).bangun;return b&&b.d===d?b:null},sudah=ms.filter(function(m){return data(m.uid)}),wajib=wajibAbsen(ms),belum=wajib.filter(function(m){return !data(m.uid)}),baruGabung=ms.filter(function(m){return wajib.indexOf(m)<0&&!data(m.uid)}).map(function(m){return m.name}).join(', '),buka=jm<ABSEN_TUTUP,saya=data(S.uid);
+ var daftar=sudah.slice().sort(function(a,b){return data(a.uid).ts-data(b.uid).ts}).map(function(m){return m.name+' '+jamWIB(data(m.uid).ts)+' (🔥'+streakBangun(m.uid)+')'}).join(', ');var sg=streakBangunGrup(ms);
+ var sig=[S.gid,baruGabung,buka,!!saya,daftar,sg,streakBangun(S.uid),belum.map(function(m){return m.name}).join(),ABSEN_KIRIM].join('|');el.hidden=false;if(el.dataset.sig===sig)return;el.dataset.sig=sig;
+ el.replaceChildren(h('div',{class:'absen-isi'},h('b',{text:'☀️ System · '+(buka?'Morning check-in, closes 07:00':'Morning check-in results')}),
+   h('small',{text:'🔥 Your wake-up streak: '+streakBangun(S.uid)+' · Group: '+sg+' days'}),
+   h('small',{text:'✅ '+sudah.length+'/'+(sudah.length+belum.length)+(daftar?': '+daftar:' checked in')}),
+   belum.length?h('small',{text:(buka?'⏳ Waiting: ':'❌ Missed: ')+belum.map(function(m){return m.name}).join(', ')}):null,
+   baruGabung?h('small',{text:'🆕 Counts from tomorrow: '+baruGabung}):null),
+  buka?h('button',{type:'button',class:'btn sm',disabled:(saya||ABSEN_KIRIM)?'disabled':null,onclick:absenKirim,text:saya?'✓ '+jamWIB(saya.ts):'I\'m up'}):'')}
+function absenKirim(){var t=Date.now(),jm=+jamWIB(t).slice(0,2),g=S.gid;if(ABSEN_KIRIM||jm<ABSEN_BUKA||jm>=ABSEN_TUTUP){absen();return}ABSEN_KIRIM=true;absen();
+ var p=(S.members[S.uid]||{}).bangun,hr=dayKey(t),b={d:hr,ts:t,n:p&&p.d===hr?(p.n||1):p&&p.d===dayAdd(hr,-1)?(p.n||1)+1:1},gt=grupTerakhir(members());if(gt.gd){b.g=gt.g;b.gd=gt.gd}
+ D.set('groups/'+g+'/members/'+S.uid+'/bangun',b).then(function(){if(S.gid!==g)return;if(S.members[S.uid])S.members[S.uid].bangun=b;
+   return kirimChat({type:'sys',text:'☀️ '+S.me.name+' checked in at '+jamWIB(t)+' · 🔥 '+b.n+(b.n===1?' day':' days')})}).then(function(){ABSEN_KIRIM=false;grup()}).catch(function(){ABSEN_KIRIM=false;absen();toast('Check-in failed. Check your connection & database rules.')})}
+setInterval(function(){if(S.ready&&S.tab==='grup')absen()},5000);
+function grup(){absen();var solo=S.gid==='_solo';if($('#grupJudul'))$('#grupJudul').textContent=solo?'Group':(S.meta&&S.meta.name)||'Group';if($('#chatGroupName'))$('#chatGroupName').textContent=solo?'Study group':(S.meta&&S.meta.name)||'Study group';if($('#groupChatTitle'))$('#groupChatTitle').textContent=solo?'Group chat':(S.meta&&S.meta.name)||'Group chat';renderChatPeople();if($('#dmIsi')&&!$('#dmIsi').hidden)return;$('#grupKosong').hidden=!solo;$('#grupIsi').hidden=solo;if(solo)return;
  if(S.tab!=='grup')CHSHOWN=false;
  chSeed();chRead();
  var f=$('#feed'),it=chItems(),ms=members(),sig=S.gid+'|'+ms.map(function(m){return m.uid+':'+m.name}).join()+'|'+(TYP?TYP.uid:'')+'|'+it.map(function(m){return m.id+(m.st||'')+(m.gone?'x':'')}).join();
@@ -1733,8 +1765,8 @@ var SATU='You can only be in 1 group. Leave your current group first.';
 function punyaGrup(){return Object.keys(S.groups||{}).length>0}
 function sheetBuat(){if(punyaGrup()){toast(SATU);return}var inp=h('input',{placeholder:'e.g. UTBK Squad',maxlength:30}),err=h('div',{class:'err'});
  sheet('Create group',[h('label',{class:'fld'},'Group name',inp),err,h('button',{class:'btn',onclick:function(){var n=inp.value.trim();if(!n){err.textContent='Give it a name first';return}var g=rid(10);
-  D.set('groups/'+g+'/meta',{name:n,owner:S.uid}).then(function(){return D.set('groups/'+g+'/members/'+S.uid,{name:S.me.name,color:S.me.color})}).then(function(){return D.set('mine/'+S.uid+'/groups/'+g,true)}).then(function(){S.gid=g;ls('lk-gid',g);tutupSheet();buka('grup')}).catch(function(){err.textContent='Couldn\'t create group (check database rules).'})},text:'Create'})],'buat')}
-function gabung(g){g=(g||'').trim().toUpperCase();if(punyaGrup()&&!S.groups[g])return Promise.reject(new Error(SATU));return D.joinGroup(g,S.uid,{name:S.me.name,color:S.me.color}).then(function(r){if(!r.ok){var e=new Error(r.reason==='full'?'The group is full (max 10 members).':r.reason==='notfound'?'Group code not found.':'Couldn\'t join the group.');e.reason=r.reason;throw e}return D.set('mine/'+S.uid+'/groups/'+g,true)}).then(function(){S.gid=g;ls('lk-gid',g);return true})}
+  D.set('groups/'+g+'/meta',{name:n,owner:S.uid}).then(function(){return D.set('groups/'+g+'/members/'+S.uid,{name:S.me.name,color:S.me.color,since:dayKey()})}).then(function(){return D.set('mine/'+S.uid+'/groups/'+g,true)}).then(function(){S.gid=g;ls('lk-gid',g);tutupSheet();buka('grup')}).catch(function(){err.textContent='Couldn\'t create group (check database rules).'})},text:'Create'})],'buat')}
+function gabung(g){g=(g||'').trim().toUpperCase();if(punyaGrup()&&!S.groups[g])return Promise.reject(new Error(SATU));return D.joinGroup(g,S.uid,{name:S.me.name,color:S.me.color,since:dayKey()}).then(function(r){if(!r.ok){var e=new Error(r.reason==='full'?'The group is full (max 10 members).':r.reason==='notfound'?'Group code not found.':'Couldn\'t join the group.');e.reason=r.reason;throw e}return D.set('mine/'+S.uid+'/groups/'+g,true)}).then(function(){S.gid=g;ls('lk-gid',g);return true})}
 function sheetGabung(){if(punyaGrup()){toast(SATU);return}var inp=h('input',{placeholder:'Group code',maxlength:12,style:'text-transform:uppercase'}),err=h('div',{class:'err'});
  sheet('Join group',[h('label',{class:'fld'},'Group code',inp),err,h('button',{class:'btn',onclick:function(){if(!inp.value.trim())return;gabung(inp.value).then(function(){tutupSheet();buka('grup')}).catch(function(e){err.textContent=e&&e.message||'Code not found or can\'t be used.'})},text:'Join'})],'gabung')}
 function formNamaGrup(){var g=S.gid,inp=h('input',{value:(S.meta&&S.meta.name)||'',maxlength:30,'aria-label':'Group name'}),err=h('div',{class:'err'});
@@ -2281,5 +2313,14 @@ body.chat-mode #tab-grup .chat-main>.chat{padding-bottom:var(--bot)!important}
 #pulau.notif-island.buka .pl-besar{position:static;width:100%!important;max-height:none!important;gap:6px;padding:12px 12px 2px}
 #pulau.notif-island:not(.buka) .pl-besar{display:none}
 #pulau.notif-island .notif-list{align-content:start;max-height:min(45dvh,300px);padding-top:4px}
+</style>
+<style id="absen-pagi">
+#tab-grup .absen{display:flex;flex:none;align-items:center;gap:10px;padding:8px 14px;background:#182229;border-bottom:1px solid rgba(134,150,160,.18);color:#e9edef;text-align:left}
+#tab-grup .absen[hidden]{display:none}
+.absen-isi{display:grid;gap:2px;flex:1;min-width:0;max-height:104px;overflow-y:auto}
+.absen-isi b{font-size:12.5px;color:#ffd279}
+.absen-isi small{font-size:11.5px;color:#cfd8dc}
+#tab-grup .absen .btn{flex:none;background:#00a884;color:#06231c;border:0}
+#tab-grup .absen .btn:disabled{opacity:.6}
 </style>
 </body></html>
