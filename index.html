@@ -2056,7 +2056,106 @@ var SHARE_GIF_MAX=10e6,SHBGURL='';
 function shareBgReset(){if(SHBGURL){try{URL.revokeObjectURL(SHBGURL)}catch(e){}SHBGURL=''}}
 function shareBgDrop(){shareBgReset();bigDb('readwrite',function(st){return st.delete('share-'+S.uid)}).catch(function(){})}
 function shareBgSrc(v){if(v!=='idb:gif')return Promise.resolve(v||'');if(SHBGURL)return Promise.resolve(SHBGURL);return bigDb('readonly',function(st){return st.get('share-'+S.uid)}).then(function(b){if(!(b instanceof Blob))return '';SHBGURL=URL.createObjectURL(b);return SHBGURL}).catch(function(){return ''})}
-function kartu(judul,grp,per){per=per||'all';var LP={today:'TODAY','7':'7 DAYS',all:'ALL TIME'}[per];var W=1080,H=1440,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),profile=S.profile||{},bg=profile.shareBg||bgUrl(profile.bg),avatar=profile.shareAvatar||profile.avatar||'',F='Roboto, "Helvetica Neue", Arial, sans-serif';
+/* ============ GIF animasi untuk kartu (decoder + encoder, tanpa library) ============ */
+function gifLzwDec(min,data,n){var out=new Uint8Array(n),clr=1<<min,eoi=clr+1,nx=eoi+1,sz=min+1,mask=(1<<sz)-1,prefix=new Uint16Array(4096),suffix=new Uint8Array(4096),stack=new Uint8Array(4097),bits=0,cnt=0,pos=0,op=0,old=-1,first=0,i;
+ for(i=0;i<clr;i++)suffix[i]=i;
+ while(op<n){
+  while(cnt<sz){if(pos>=data.length)return out;bits|=data[pos++]<<cnt;cnt+=8}
+  var code=bits&mask;bits>>=sz;cnt-=sz;
+  if(code===clr){sz=min+1;mask=(1<<sz)-1;nx=eoi+1;old=-1;continue}
+  if(code===eoi)break;
+  if(old===-1){out[op++]=suffix[code];old=code;first=code;continue}
+  var inc=code,sp=0;
+  if(code>=nx){stack[sp++]=first;code=old}
+  while(code>=clr){stack[sp++]=suffix[code];code=prefix[code]}
+  first=suffix[code];stack[sp++]=first;
+  if(nx<4096){prefix[nx]=old;suffix[nx]=first;nx++;if(nx===(1<<sz)&&sz<12){sz++;mask=(1<<sz)-1}}
+  old=inc;
+  while(sp>0&&op<n)out[op++]=stack[--sp]}
+ return out}
+function gifParse(u8){if(String.fromCharCode(u8[0],u8[1],u8[2])!=='GIF')throw new Error('gif');
+ var p=6,w=u8[p]|u8[p+1]<<8,h=u8[p+2]|u8[p+3]<<8,fl=u8[p+4],gct=null;p+=7;
+ if(fl&128){var gn=3<<((fl&7)+1);gct=u8.subarray(p,p+gn);p+=gn}
+ var frames=[],gc={delay:10,trans:-1,disp:0};
+ function skip(){while(p<u8.length&&u8[p]){p+=u8[p]+1}p++}
+ while(p<u8.length){var b=u8[p++];
+  if(b===0x3B)break;
+  if(b===0x21){var lab=u8[p++];if(lab===0xF9){var pk=u8[p+1];gc={disp:(pk>>2)&7,delay:u8[p+2]|u8[p+3]<<8,trans:(pk&1)?u8[p+4]:-1}}skip();continue}
+  if(b!==0x2C)break;
+  var x=u8[p]|u8[p+1]<<8,y=u8[p+2]|u8[p+3]<<8,fw=u8[p+4]|u8[p+5]<<8,fh=u8[p+6]|u8[p+7]<<8,pk2=u8[p+8];p+=9;
+  var pal=gct;if(pk2&128){var ln=3<<((pk2&7)+1);pal=u8.subarray(p,p+ln);p+=ln}
+  var min=u8[p++],parts=[],tot=0;
+  while(p<u8.length&&u8[p]){var l=u8[p];parts.push(u8.subarray(p+1,p+1+l));tot+=l;p+=l+1}p++;
+  var data=new Uint8Array(tot),q=0;parts.forEach(function(a){data.set(a,q);q+=a.length});
+  frames.push({x:x,y:y,w:fw,h:fh,pal:pal,min:min,data:data,inter:!!(pk2&64),trans:gc.trans,disp:gc.disp,delay:gc.delay});
+  gc={delay:10,trans:-1,disp:0}}
+ return {w:w,h:h,frames:frames}}
+function gifFrameIdx(f){var n=f.w*f.h,ix=gifLzwDec(f.min,f.data,n);if(!f.inter)return ix;
+ var o=new Uint8Array(n),row=0;[[0,8],[4,8],[2,4],[1,2]].forEach(function(ps){for(var y=ps[0];y<f.h;y+=ps[1]){o.set(ix.subarray(row*f.w,(row+1)*f.w),y*f.w);row++}});return o}
+function gifComposer(g){var W=g.w,H=g.h,comp=new Uint8ClampedArray(W*H*4),prev=null;
+ function dark(x0,y0,x1,y1){for(var y=y0;y<y1&&y<H;y++)for(var x=x0;x<x1&&x<W;x++){var o=(y*W+x)*4;comp[o]=21;comp[o+1]=25;comp[o+2]=28;comp[o+3]=255}}
+ dark(0,0,W,H);
+ return {comp:comp,
+  step:function(f){if(f.disp===3)prev=comp.slice();var ix=gifFrameIdx(f),pal=f.pal;if(!pal)return;
+   for(var yy=0;yy<f.h;yy++){var Y=yy+f.y;if(Y>=H)break;for(var xx=0;xx<f.w;xx++){var X=xx+f.x;if(X>=W)break;var c=ix[yy*f.w+xx];if(c===f.trans)continue;var o=(Y*W+X)*4,q=c*3;comp[o]=pal[q];comp[o+1]=pal[q+1];comp[o+2]=pal[q+2];comp[o+3]=255}}},
+  after:function(f){if(f.disp===2)dark(f.x,f.y,f.x+f.w,f.y+f.h);else if(f.disp===3&&prev)comp.set(prev)}}}
+function gifPalette(samples){var hist=new Uint32Array(32768),items=[],k;
+ samples.forEach(function(d){for(var o=0;o<d.length;o+=16)hist[(d[o]>>3)<<10|(d[o+1]>>3)<<5|(d[o+2]>>3)]++});
+ for(k=0;k<32768;k++)if(hist[k])items.push(k);
+ function mk(it){var pop=0,mn=[31,31,31],mx=[0,0,0];it.forEach(function(k){pop+=hist[k];var c=[k>>10,(k>>5)&31,k&31];for(var i=0;i<3;i++){if(c[i]<mn[i])mn[i]=c[i];if(c[i]>mx[i])mx[i]=c[i]}});
+  var ch=0,rg=mx[0]-mn[0];if(mx[1]-mn[1]>rg){ch=1;rg=mx[1]-mn[1]}if(mx[2]-mn[2]>rg){ch=2;rg=mx[2]-mn[2]}return {it:it,pop:pop,ch:ch}}
+ var boxes=[mk(items)];
+ while(boxes.length<256){var bi=-1,bp=0;boxes.forEach(function(b,i){if(b.it.length>1&&b.pop>bp){bp=b.pop;bi=i}});if(bi<0)break;
+  var b=boxes[bi],sh=10-5*b.ch;b.it.sort(function(a,c){return ((a>>sh)&31)-((c>>sh)&31)});
+  var acc=0,cut=1;for(var i=0;i<b.it.length-1;i++){acc+=hist[b.it[i]];cut=i+1;if(acc>=b.pop/2)break}
+  boxes.splice(bi,1,mk(b.it.slice(0,cut)),mk(b.it.slice(cut)))}
+ var pal=new Uint8Array(768);
+ boxes.forEach(function(b,i){var r=0,g=0,bl=0;b.it.forEach(function(k){var w=hist[k];r+=(k>>10)*w;g+=((k>>5)&31)*w;bl+=(k&31)*w});var p=b.pop||1;
+  pal[i*3]=Math.round(r/p*255/31);pal[i*3+1]=Math.round(g/p*255/31);pal[i*3+2]=Math.round(bl/p*255/31)});
+ return pal}
+function gifMap(data,pal,lut){var n=data.length/4,idx=new Uint8Array(n);
+ for(var i=0,o=0;i<n;i++,o+=4){var r=data[o],g=data[o+1],b=data[o+2],k=(r>>3)<<10|(g>>3)<<5|(b>>3),v=lut[k];
+  if(v<0){var best=1e9;v=0;for(var j=0;j<256;j++){var dr=r-pal[j*3],dg=g-pal[j*3+1],db=b-pal[j*3+2],d=dr*dr*2+dg*dg*4+db*db*3;if(d<best){best=d;v=j}}lut[k]=v}
+  idx[i]=v}
+ return idx}
+var GKEY=new Int32Array(16384),GVAL=new Uint16Array(16384);
+function gifLzwEnc(idx){var clr=256,eoi=257,nx=258,sz=9,cur=0,sh=0,out=new Uint8Array(idx.length*2+1024),op=0;
+ function put(code,size){cur|=code<<sh;sh+=size;while(sh>=8){out[op++]=cur&255;cur>>>=8;sh-=8}}
+ GKEY.fill(-1);put(clr,sz);var c=idx[0];
+ for(var i=1;i<idx.length;i++){var k=idx[i],key=(c<<8)|k,hh=Math.imul(key,2654435761)>>>18;
+  while(GKEY[hh]!==-1&&GKEY[hh]!==key)hh=(hh+1)&16383;
+  if(GKEY[hh]===key){c=GVAL[hh];continue}
+  put(c,sz);
+  if(nx===4096){put(clr,sz);GKEY.fill(-1);nx=258;sz=9}
+  else{if(nx>=(1<<sz))sz++;GKEY[hh]=key;GVAL[hh]=nx++}
+  c=k}
+ put(c,sz);if(nx>=(1<<sz)&&sz<12)sz++;put(eoi,sz);if(sh>0)out[op++]=cur&255;
+ return {buf:out,n:op}}
+function gifEncStart(w,h,pal){var parts=[new Uint8Array([71,73,70,56,57,97,w&255,w>>8,h&255,h>>8,0xF7,0,0]),pal,new Uint8Array([0x21,0xFF,11,78,69,84,83,67,65,80,69,50,46,48,3,1,0,0,0])];
+ return {add:function(idx,dl){var z=gifLzwEnc(idx),head=[0x21,0xF9,4,4,dl&255,dl>>8,0,0,0x2C,0,0,0,0,w&255,w>>8,h&255,h>>8,0,8],blocks=Math.ceil(z.n/255),f=new Uint8Array(head.length+z.n+blocks+1),p=head.length;
+   f.set(head,0);for(var i=0;i<z.n;i+=255){var l=Math.min(255,z.n-i);f[p++]=l;f.set(z.buf.subarray(i,i+l),p);p+=l}f[p]=0;parts.push(f)},
+  blob:function(){parts.push(new Uint8Array([0x3B]));return new Blob(parts,{type:'image/gif'})}}}
+async function shareGifExport(judul,grp,per,onp){
+ var bl=await bigDb('readonly',function(st){return st.get('share-'+S.uid)});
+ if(!(bl instanceof Blob))throw new Error('nogif');
+ var g=gifParse(new Uint8Array(await bl.arrayBuffer())),N=g.frames.length;if(!N)throw new Error('empty');
+ var stride=Math.ceil(N/60),sel=[],i;for(i=0;i<N;i+=stride)sel.push(i);
+ var fc=document.createElement('canvas');fc.width=g.w;fc.height=g.h;var fx=fc.getContext('2d');
+ var OW=540,OH=720,sc=document.createElement('canvas');sc.width=OW;sc.height=OH;var sx=sc.getContext('2d',{willReadFrequently:true});sx.imageSmoothingQuality='high';
+ var fr={photo:fc,cache:null};
+ async function draw(comp){fx.putImageData(new ImageData(comp,g.w,g.h),0,0);var c=await kartu(judul,grp,per,fr);sx.drawImage(c,0,0,OW,OH);return sx.getImageData(0,0,OW,OH).data}
+ var ns=Math.min(6,sel.length),mark={},samples=[];for(i=0;i<ns;i++)mark[sel[Math.floor(i*sel.length/ns)]]=1;
+ var cp=gifComposer(g);
+ for(i=0;i<N;i++){var f=g.frames[i];cp.step(f);if(mark[i])samples.push(await draw(cp.comp));cp.after(f)}
+ var pal=gifPalette(samples),lut=new Int16Array(32768).fill(-1),enc=gifEncStart(OW,OH,pal),done=0;
+ cp=gifComposer(g);
+ for(i=0;i<N;i++){var f2=g.frames[i];cp.step(f2);
+  if(i%stride===0){var dl=0;for(var j=i;j<Math.min(N,i+stride);j++)dl+=g.frames[j].delay<2?10:g.frames[j].delay;
+   var data=await draw(cp.comp);enc.add(gifMap(data,pal,lut),Math.min(dl,65535));done++;if(onp)onp(done,sel.length);await new Promise(function(r){setTimeout(r,0)})}
+  cp.after(f2)}
+ return enc.blob()}
+
+function kartu(judul,grp,per,fr){per=per||'all';var LP={today:'TODAY','7':'7 DAYS',all:'ALL TIME'}[per];var W=1080,H=1440,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),profile=S.profile||{},bg=profile.shareBg||bgUrl(profile.bg),avatar=profile.shareAvatar||profile.avatar||'',F='Roboto, "Helvetica Neue", Arial, sans-serif';
  function load(u){return new Promise(function(ok){if(!u)return ok(null);var im=new Image();im.onload=function(){ok(im)};im.onerror=function(){ok(null)};im.src=u})}
  function cover(im,dx,dy,dw,dh){var k=Math.max(dw/im.width,dh/im.height),w=dw/k,hh=dh/k;x.drawImage(im,(im.width-w)/2,(im.height-hh)/2,w,hh,dx,dy,dw,dh)}
  function teks(t,px,py,size,weight,color,align,max){x.font=weight+' '+size+'px '+F;x.fillStyle=color;x.textAlign=align||'left';x.textBaseline='alphabetic';if(max)x.fillText(t,px,py,max);else x.fillText(t,px,py)}
@@ -2069,7 +2168,7 @@ function kartu(judul,grp,per){per=per||'all';var LP={today:'TODAY','7':'7 DAYS',
   else{x.roundRect(6,7,32,36,5);x.moveTo(15,2);x.lineTo(15,11);x.moveTo(29,2);x.lineTo(29,11);[19,27,35].forEach(function(y){x.moveTo(14,y);x.lineTo(30,y)})}
   x.stroke();x.restore()}
  var ms=grp?members():[];
- return Promise.all([shareBgSrc(bg).then(function(u){return load(u||bgUrl(profile.bg))}),load(avatar),karakterKartu(),Promise.all(ms.map(function(m){return load(m.uid===S.uid?(S.profile&&S.profile.avatar)||AVC[m.uid]:AVC[m.uid]||m.avatar)}))]).then(function(r){var photo=r[0],face=r[1],kar=r[2],faces=r[3];
+ return (fr&&fr.cache?Promise.resolve(fr.cache):Promise.all([shareBgSrc(bg).then(function(u){return load(u||bgUrl(profile.bg))}),load(avatar),karakterKartu(),Promise.all(ms.map(function(m){return load(m.uid===S.uid?(S.profile&&S.profile.avatar)||AVC[m.uid]:AVC[m.uid]||m.avatar)}))]).then(function(r){if(fr)fr.cache=r;return r})).then(function(r){var photo=(fr&&fr.photo)||r[0],face=r[1],kar=r[2],faces=r[3];
   if(photo)cover(photo,0,0,W,H);else{var g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#4a5a52');g.addColorStop(.5,'#2b3732');g.addColorStop(1,'#15191c');x.fillStyle=g;x.fillRect(0,0,W,H)}
   var sh=x.createLinearGradient(0,0,0,H);sh.addColorStop(0,'rgba(0,0,0,.52)');sh.addColorStop(.24,'rgba(0,0,0,.12)');sh.addColorStop(.6,'rgba(0,0,0,.14)');sh.addColorStop(.78,'rgba(0,0,0,.36)');sh.addColorStop(1,'rgba(0,0,0,.72)');x.fillStyle=sh;x.fillRect(0,0,W,H);
   x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=10;
@@ -2108,17 +2207,21 @@ function kartu(judul,grp,per){per=per||'all';var LP={today:'TODAY','7':'7 DAYS',
   L.forEach(function(t,i){var w=ws[i]+ex,isi=ws[i]-48;pil(px,1304,w,102,'rgba(10,14,18,.28)');var m=px+(w-isi)/2;ikon(i,m,1332);teks(t,m+60,1367,36,700,'#fff');px+=w+gap});
   return c})}
 function judulSimpan(){var t=S.profile&&S.profile.shareTitle;return t&&t!=='Lock In UTBK'?t:namaGrupKartu()}
-function sheetBagi(){var grp=false,per='all',img=h('img',{class:'share-img',alt:'Progress card preview'}),tx=teksSlack(),blob=null,judul=h('input',{maxlength:30,value:judulSimpan(),placeholder:namaGrupKartu()}),bgInput=h('input',{type:'file',accept:'image/*',hidden:true}),avInput=h('input',{type:'file',accept:'image/*',hidden:true}),err=h('small',{class:'share-hint',text:'Use gallery photos for the card background and profile picture. A GIF (max 10 MB) also works as the background; the downloaded card uses its first frame. Saved on this device.'});
- function refresh(){blob=null;img.style.opacity='.55';var minta=grp+per;kartu(judul.value,grp,per).then(function(c){if(minta!==grp+per)return;if(!c)return;img.src=c.toDataURL('image/png');img.style.opacity='1';c.toBlob(function(b){blob=b})}).catch(function(){img.replaceWith(h('div',{class:'empty',text:'Couldn\'t create image.'}))})}
+function sheetBagi(){var grp=false,per='all',img=h('img',{class:'share-img',alt:'Progress card preview'}),tx=teksSlack(),blob=null,judul=h('input',{maxlength:30,value:judulSimpan(),placeholder:namaGrupKartu()}),bgInput=h('input',{type:'file',accept:'image/*',hidden:true}),avInput=h('input',{type:'file',accept:'image/*',hidden:true}),err=h('small',{class:'share-hint',text:'Use gallery photos for the card background and profile picture. A GIF (max 10 MB) also works as the background: Download gives a still image, Download GIF gives a moving card. Saved on this device.'});
+ function refresh(){blob=null;gifBtn.hidden=!(S.profile&&S.profile.shareBg==='idb:gif');img.style.opacity='.55';var minta=grp+per;kartu(judul.value,grp,per).then(function(c){if(minta!==grp+per)return;if(!c)return;img.src=c.toDataURL('image/png');img.style.opacity='1';c.toBlob(function(b){blob=b})}).catch(function(){img.replaceWith(h('div',{class:'empty',text:'Couldn\'t create image.'}))})}
  function shareGif(file){if(file.size>SHARE_GIF_MAX){toast('GIF too large (max 10 MB)');return}bigDb('readwrite',function(st){return st.put(file,'share-'+S.uid)}).then(function(){shareBgReset();S.profile=S.profile||{};S.profile.shareBg='idb:gif';profileSave();refresh();toast('Card background updated')}).catch(function(){toast('Could not save GIF (browser storage full or blocked)')})}
  function savePhoto(file,key){if(!file)return;if(key==='shareBg'&&file.type==='image/gif'){shareGif(file);return}if(!/^image\//.test(file.type)){toast('Please choose an image file');return}chKompres(file).then(function(z){S.profile=S.profile||{};if(key==='shareBg')shareBgDrop();S.profile[key]=z.url;profileSave();refresh();toast(key==='shareBg'?'Card background updated':'Card profile photo updated')}).catch(function(){toast('Couldn\'t process photo')})}
  bgInput.onchange=function(){savePhoto(bgInput.files&&bgInput.files[0],'shareBg');bgInput.value=''};avInput.onchange=function(){savePhoto(avInput.files&&avInput.files[0],'shareAvatar');avInput.value=''};
  judul.oninput=function(){S.profile=S.profile||{};S.profile.shareTitle=judul.value.slice(0,30);profileSave();refresh()};
+ var gifBusy=false,gifBtn=h('button',{type:'button',class:'btn',id:'btnShareGif',text:'Download GIF'});gifBtn.hidden=true;
+ gifBtn.onclick=function(){if(gifBusy)return;gifBusy=true;gifBtn.disabled=true;gifBtn.textContent='Making GIF…';
+  shareGifExport(judul.value,grp,per,function(a,b){gifBtn.textContent='Making GIF… '+a+'/'+b}).then(function(bl){var u=URL.createObjectURL(bl),a=h('a',{href:u,download:grp?'lock-in-group.gif':'lock-in-progress.gif'});document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},8000)})
+  .catch(function(){toast('Could not make the GIF')}).then(function(){gifBusy=false;gifBtn.disabled=false;gifBtn.textContent='Download GIF'})};
  var tryout=h('input',{type:'number',min:0,max:999,inputmode:'numeric',value:(S.profile&&S.profile.shareTryout)||'',placeholder:'0'});tryout.oninput=function(){S.profile=S.profile||{};S.profile.shareTryout=tryout.value.slice(0,3);profileSave();refresh()};
  var pilih=h('div',{class:'seg share-mode'});['My card','Group card'].forEach(function(t,i){pilih.append(h('button',{type:'button','aria-pressed':String(!i),text:t,onclick:function(){grp=!!i;[].forEach.call(pilih.children,function(b,j){b.setAttribute('aria-pressed',String(j===i))});[].forEach.call(editor.querySelectorAll('.hanya-saya'),function(e){e.style.display=grp?'none':''});refresh()}}))});
  var rentang=h('div',{class:'seg share-range','aria-label':'Period'});[['today','Today'],['7','7 days'],['all','All time']].forEach(function(o){rentang.append(h('button',{type:'button','aria-pressed':String(o[0]===per),text:o[1],onclick:function(){per=o[0];[].forEach.call(rentang.children,function(b){b.setAttribute('aria-pressed',String(b.textContent===o[1]))});refresh()}}))});
  var editor=h('div',{class:'share-editor'},pilih,rentang,h('label',{class:'fld hanya-saya'},'Card title',judul),h('label',{class:'fld hanya-saya'},'Tryouts taken',tryout),h('div',{class:'row share-photo-actions'},h('button',{type:'button',class:'btn gh sm',onclick:function(){bgInput.click()},text:'🖼️ Choose background'}),h('button',{type:'button',class:'btn gh sm hanya-saya',onclick:function(){avInput.click()},text:'👤 Choose profile photo'})),bgInput,avInput,err);
- sheet('Share progress',[editor,img,h('div',{class:'row share-actions'},h('button',{class:'btn',id:'btnShare',onclick:function(){if(!blob)return;var u=URL.createObjectURL(blob),a=h('a',{href:u,download:grp?'lock-in-group.png':'lock-in-progress.png'});document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)},text:'Download'}),S.gid!=='_solo'?h('button',{class:'btn gh',onclick:function(){sheetSetor()},text:'Post to feed'}):null)],'bagi');refresh()}
+ sheet('Share progress',[editor,img,h('div',{class:'row share-actions'},h('button',{class:'btn',id:'btnShare',onclick:function(){if(!blob)return;var u=URL.createObjectURL(blob),a=h('a',{href:u,download:grp?'lock-in-group.png':'lock-in-progress.png'});document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)},text:'Download'}),gifBtn,S.gid!=='_solo'?h('button',{class:'btn gh',onclick:function(){sheetSetor()},text:'Post to feed'}):null)],'bagi');refresh()}
 /* ============ Dynamic Island ============ */
 function pad2(n){return String(n).padStart(2,'0')}
 function hms(s){s=Math.max(0,Math.floor(s));return pad2(Math.floor(s/3600))+':'+pad2(Math.floor(s%3600/60))+':'+pad2(s%60)}
