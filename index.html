@@ -892,7 +892,8 @@ body.chat-mode.typing .chat .comp,body.chat-mode.typing .dm-chat .comp{margin-bo
           <div class="ch-head"><div id="dmAvatar" class="dm-avatar"></div><div><b id="dmTitle">Private message</b><small id="dmSub">Private message</small></div><button type="button" class="btn gh sm" id="dmClear" aria-label="Delete entire chat history" style="margin-left:auto;white-space:nowrap;flex:none;padding:5px 11px;font-size:12px">Clear</button></div>
           <div class="dm-notice">🔒 Private messages · only you and your friend can read them</div>
           <div class="feed dm-feed" id="dmFeed" role="log" aria-live="polite"></div>
-          <form class="comp" id="dmForm"><textarea id="dmInput" rows="1" placeholder="Write a private message…" maxlength="500" autocomplete="off"></textarea><button class="cb send" id="dmSend" aria-label="Send message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button></form>
+          <div class="pv" id="dmPrev" hidden></div>
+          <form class="comp" id="dmForm"><button type="button" class="cb" id="dmLampir" aria-label="Attach photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg></button><input type="file" id="dmFile" accept="image/*" multiple hidden><textarea id="dmInput" rows="1" placeholder="Write a private message…" maxlength="500" autocomplete="off"></textarea><button class="cb send" id="dmSend" aria-label="Send message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button></form>
         </div>
       </main>
     </div>
@@ -1200,7 +1201,7 @@ function muatBg(){members().forEach(function(m){var u=m.uid;if(u===S.uid||BGT[u]
 function muatAvatar(){muatBg();var ids={};members().forEach(function(m){ids[m.uid]=1});Object.keys(S.friends||{}).forEach(function(u){ids[u]=1;var f=S.friends[u];if(f&&f.avatar)AVC[u]=f.avatar});Object.keys(ids).forEach(function(u){if(u===S.uid||AVT[u])return;AVT[u]=1;if(AVC[u])return;D.get('users/'+u+'/avatar').then(function(v){if(v){AVC[u]=v;render()}}).catch(function(){setTimeout(function(){AVT[u]=0},15000)})})}
 function kecilkan(src,max,q,sq){return new Promise(function(res,rej){var i=new Image();i.onload=function(){var c=document.createElement('canvas'),x=c.getContext('2d');if(sq){var m=Math.min(i.width,i.height),z=Math.min(max,m);c.width=c.height=z;x.drawImage(i,(i.width-m)/2,(i.height-m)/2,m,m,0,0,z,z)}else{var r=Math.min(1,max/Math.max(i.width,i.height));c.width=Math.round(i.width*r);c.height=Math.round(i.height*r);x.drawImage(i,0,0,c.width,c.height)}res(c.toDataURL('image/jpeg',q))};i.onerror=rej;i.src=src})}
 function profilSync(){if(!S.uid||!S.profile||!S.me)return;var p=S.profile,m=S.me;['avatar','bg','bio'].forEach(function(k){var v=p[k]||null;if((m[k]||null)===v)return;if(v)D.set('users/'+S.uid+'/'+k,v).catch(function(){});else D.remove('users/'+S.uid+'/'+k).catch(function(){});if(v)m[k]=v;else delete m[k]})}
-function normalisasiProfil(){var p=S.profile||{},jobs=[];if(p.avatar&&p.avatar.length>60000)jobs.push(kecilkan(p.avatar,256,.82,true).then(function(u){p.avatar=u}));if(p.bg&&p.bg.length>200000)jobs.push(kecilkan(p.bg,720,.68).then(function(u){p.bg=u}));return Promise.all(jobs).catch(function(){}).then(function(){S.profile=p;profileSave();profilSync();render()})}
+function normalisasiProfil(){var p=S.profile||{},jobs=[];if(p.avatar&&p.avatar.length>60000)jobs.push(kecilkan(p.avatar,256,.82,true).then(function(u){p.avatar=u}));if(p.bg&&p.bg.length>200000&&p.bg.indexOf('data:image/gif')!==0)jobs.push(kecilkan(p.bg,720,.68).then(function(u){p.bg=u}));return Promise.all(jobs).catch(function(){}).then(function(){S.profile=p;profileSave();profilSync();render()})}
 function sheetProfilTeman(uid,fb){var fcount=h('div',{class:'profile-stat'},h('b',{text:'–'}),h('span',{text:'Friends'}));var m=S.members[uid]||{},f=S.friends[uid]||{},nm=m.name||f.name||(fb&&fb.name)||'Friends',ini=(nm.trim().charAt(0)||'?').toUpperCase();
  var cover=h('div',{class:'profile-cover'}),pa=h('div',{class:'profile-avatar'},h('b',{text:ini})),sub=h('p',{text:(f.username||(fb&&fb.username))?'@'+(f.username||fb.username):''}),note=h('div',{class:'profile-note',text:'Loading profile…'});
  var isM=!!S.members[uid],t=dayKey(),sum=0,aktif=0;if(isM){for(var i=0;i<30;i++){var v=secOf(uid,dayAdd(t,-i));sum+=v;if(v>0)aktif++}}
@@ -1646,9 +1647,9 @@ function mnPilih(k){var m=MNL[k];if(!m)return;var i=$('#inpChat'),pos=i.selectio
 function chKirim(){var i=$('#inpChat'),v=i.value.trim().slice(0,500);if(!v&&!PEND.length)return;var im=PEND.splice(0),t=Date.now(),rp=REPLY;REPLY=null;mnTutup();chReplyUi();i.value='';chPrev();
  if(im.length)im.forEach(function(p,k){var o={ts:t+k,text:k===0?v:'',img:p.url,w:p.w,h:p.h};if(k===0&&rp)o.rp=rp;chPost(o)});else{var o={ts:t,text:v};if(rp)o.rp=rp;chPost(o)}
  var f=$('#feed');f.scrollTop=f.scrollHeight}
-function chKompres(file){if(file.type==='image/gif')return new Promise(function(ok,no){var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){ok({url:rd.result,w:im.naturalWidth,h:im.naturalHeight})};im.onerror=no;im.src=rd.result};rd.onerror=no;rd.readAsDataURL(file)});
+function chKompres(file,kecil){var besar=!!STO&&!kecil;if(file.type==='image/gif')return new Promise(function(ok,no){var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){ok({url:rd.result,w:im.naturalWidth,h:im.naturalHeight})};im.onerror=no;im.src=rd.result};rd.onerror=no;rd.readAsDataURL(file)});
  return new Promise(function(ok,no){var u=URL.createObjectURL(file),im=new Image();
- im.onload=function(){var M=STO?1600:800,r=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*r),hh=Math.round(im.naturalHeight*r),c=document.createElement('canvas');c.width=w;c.height=hh;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,hh);x.drawImage(im,0,0,w,hh);URL.revokeObjectURL(u);ok({url:c.toDataURL('image/jpeg',STO?.8:.68),w:w,h:hh})};
+ im.onload=function(){var M=besar?1600:800,r=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*r),hh=Math.round(im.naturalHeight*r),c=document.createElement('canvas');c.width=w;c.height=hh;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,hh);x.drawImage(im,0,0,w,hh);URL.revokeObjectURL(u);ok({url:c.toDataURL('image/jpeg',besar?.8:.68),w:w,h:hh})};
  im.onerror=function(){URL.revokeObjectURL(u);no()};im.src=u})}
 function chFiles(fl){var a=[].slice.call(fl).filter(function(f){return /^image\//.test(f.type)});if(!a.length){toast('Please choose an image file');return}
  var room=6-PEND.length;if(room<=0){toast('Max 6 photos per message');return}if(a.length>room)toast('Max 6 photos per message');
@@ -1675,7 +1676,7 @@ function lbShow(){var m=LBL[LBI];if(!m)return;LB.classList.remove('zoom');var u=
  $('#lbNama').textContent=m.uid===S.uid?'You':u.name;$('#lbWkt').textContent=tglLabel(m.ts)+' · '+jam(m.ts)+(LBL.length>1?' · '+(LBI+1)+'/'+LBL.length:'');
  $('#lbCap').textContent=m.text||'';$('#lbP').hidden=LBI<=0;$('#lbN').hidden=LBI>=LBL.length-1}
 function lbGo(d){var n=LBI+d;if(n<0||n>=LBL.length)return;LBI=n;lbShow()}
-function lbOpen(id,el){lbBuild();LBL=chItems().filter(function(m){return m.img});LBI=Math.max(0,LBL.findIndex(function(m){return m.id===id}));LBOP=el;lbShow();LB.hidden=false;document.body.style.overflow='hidden';['#app','#dock','#top'].forEach(function(s){var e=$(s);if(e)e.inert=true});$('#lbX').focus()}
+function lbOpen(id,el,list){lbBuild();LBL=(list||chItems()).filter(function(m){return m.img});LBI=Math.max(0,LBL.findIndex(function(m){return m.id===id}));LBOP=el;lbShow();LB.hidden=false;document.body.style.overflow='hidden';['#app','#dock','#top'].forEach(function(s){var e=$(s);if(e)e.inert=true});$('#lbX').focus()}
 function lbClose(){if(!LB||LB.hidden)return;LB.hidden=true;document.body.style.overflow='';['#app','#dock','#top'].forEach(function(s){var e=$(s);if(e)e.inert=false});if(LBOP&&document.contains(LBOP))LBOP.focus()}
 function chPasang(){var i=$('#inpChat'),fi=$('#fileChat'),f=$('#feed'),c=$('#grupIsi');
  $('#formChat').onsubmit=function(e){e.preventDefault();chKirim()};
@@ -1705,39 +1706,102 @@ function renderChatPeople(){var box=$('#chatPeople');if(!box)return;box.replaceC
  list.forEach(function(m){var n=S.dml&&S.dml[m.uid],un=dmUnread(m.uid),pre=n?((n.from===S.uid?'You: ':'')+String(n.text||'').slice(0,34)):'Start a conversation';
   var b=h('button',{class:'chat-thread chat-person'+(DMUID===m.uid?' active':''),type:'button'},(function(){var sp=h('span',{class:'thread-icon'});fotoEl(sp,m.uid,((m.name||'?').trim().charAt(0)||'?').toUpperCase());return sp})(),h('span',{},h('b',{text:m.name||'Friends'}),h('small',{text:pre})),un?h('span',{class:'chip fire',text:'new'}):h('i',{text:'›'}));
   b.onclick=function(){bukaDM(m)};box.append(b)})}
-function bukaDM(m){if(!m)return;waBuka(true);DMUID=m.uid;DMMSGS={};if(DMSUB)DMSUB();
+function bukaDM(m){if(!m)return;waBuka(true);if(DMUID!==m.uid)dmReset();DMUID=m.uid;DMMSGS={};if(DMSUB)DMSUB();
  $('#grupIsi').hidden=true;$('#grupKosong').hidden=true;$('#dmIsi').hidden=false;$('#chatGroupBtn').classList.remove('active');
  fotoEl($('#dmAvatar'),m.uid,(m.name||'?').trim().charAt(0).toUpperCase());$('#dmTitle').textContent=m.name||'Friends';$('#dmSub').textContent=m.username?'@'+m.username:'Private message';{var dh=$('#dmAvatar'),dt=$('#dmTitle').parentNode,dgo=function(){sheetProfilTeman(m.uid,m)};[dh,dt].forEach(function(e){e.style.cursor='pointer';e.setAttribute('role','button');e.setAttribute('tabindex','0');e.setAttribute('aria-label','View profile');e.onclick=dgo;e.onkeydown=function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();dgo()}}})}
  var q=m.uid;DMSUB=D.on('dms/'+S.uid+'/'+q,function(v){if(DMUID!==q)return;DMMSGS=v||{};var mx=0;Object.keys(DMMSGS).forEach(function(k){mx=Math.max(mx,(DMMSGS[k]&&DMMSGS[k].ts)||0)});renderDM();dmMark(q,mx);renderChatPeople()},100);
  renderDM();renderChatPeople();$('#dmInput').focus()}
+var DMPEND=[],DMREPLY=null;
+function dmNama(uid){return uid===S.uid?'You':(((S.friends||{})[uid]||{}).name||$('#dmTitle').textContent||'Friend')}
+function dmRingkas(m){return (m.img?('📷 '+(m.text||'Photo')):String(m.text||'')).slice(0,80)}
+function dmList(){return Object.keys(DMMSGS).map(function(k){return Object.assign({k:k},DMMSGS[k])}).filter(function(m){return m&&(m.text||m.img)}).sort(function(a,b){return (a.ts||0)-(b.ts||0)})}
+function dmFoto(){return dmList().filter(function(m){return m.img}).map(function(m){return{id:m.k,uid:m.from,name:dmNama(m.from),img:m.img,ts:m.ts,text:m.text}})}
 function renderDM(){var f=$('#dmFeed');if(!f)return;f.replaceChildren();
- var list=Object.keys(DMMSGS).map(function(k){return Object.assign({k:k},DMMSGS[k])}).filter(function(m){return m&&m.text}).sort(function(a,b){return (a.ts||0)-(b.ts||0)});
+ var list=dmList();
  if(!list.length){f.append(h('div',{class:'dm-empty'},h('strong',{text:'Start a conversation'}),h('span',{text:'Send your first private message.'})));return}
  var last='',today=dayKey();
  list.forEach(function(m){var d=dayKey(m.ts);if(d!==last){last=d;f.append(h('div',{class:'dm-day',text:d===today?'Today':d===dayAdd(today,-1)?'Yesterday':d}))}
-  f.append(h('div',{class:'dm-bubble'+(m.from===S.uid?' me':''),text:m.text},h('small',{text:jam(m.ts)+' '},hapusBtn(function(){return hapusDM(m)},m.from===S.uid?'Delete for everyone?':'Delete for me?'))))});
+  f.append(h('div',{class:'dm-bubble'+(m.from===S.uid?' me':'')+(m.img?' has-img':''),'data-id':m.k},
+   m.rp?h('button',{type:'button',class:'rp','aria-label':'Go to replied message',onclick:function(){dmLompat(m.rp.id)}},h('b',{text:dmNama(m.rp.uid)}),h('span',{text:m.rp.text||'📷 Photo'})):null,
+   m.img?h('button',{type:'button',class:'pic','aria-label':'Enlarge photo',onclick:function(e){lbOpen(m.k,e.currentTarget,dmFoto())}},h('img',{src:m.img,alt:'Photo from '+dmNama(m.from),width:m.w||640,height:m.h||480,decoding:'async'})):null,
+   m.text?h('span',{class:'tx',text:m.text}):null,
+   h('small',{},h('span',{text:jam(m.ts)+' '}),h('button',{type:'button',class:'del',text:'↩ Reply','aria-label':'Reply to message',onclick:function(){dmBalas(m)}}),hapusBtn(function(){return hapusDM(m)},m.from===S.uid?'Delete for everyone?':'Delete for me?'))))});
  f.scrollTop=f.scrollHeight}
+/* balas pesan & kirim foto di pesan pribadi */
+function dmBalas(m){DMREPLY={id:m.k,uid:m.from,text:m.img?dmRingkas(m):String(m.text).slice(0,80)};dmReplyUi();$('#dmInput').focus()}
+function dmReplyUi(){var b=$('#dmReply');if(!b){b=h('div',{id:'dmReply',hidden:true});var p=$('#dmPrev');p.parentNode.insertBefore(b,p)}
+ b.replaceChildren();b.hidden=!DMREPLY;if(!DMREPLY)return;
+ b.append(h('div',{class:'rq'},h('b',{text:'Replying to '+dmNama(DMREPLY.uid)}),h('span',{text:DMREPLY.text})),h('button',{type:'button','aria-label':'Cancel reply',onclick:function(){DMREPLY=null;dmReplyUi()}},'✕'))}
+function dmLompat(id){var e=$('#dmFeed').querySelector('[data-id="'+String(id).replace(/"/g,'')+'"]');if(!e){toast('Original message is no longer available');return}e.scrollIntoView({block:'center',behavior:'smooth'});e.classList.remove('hit');void e.offsetWidth;e.classList.add('hit');setTimeout(function(){e.classList.remove('hit')},1700)}
+function dmPrev(){var p=$('#dmPrev');p.replaceChildren();p.hidden=!DMPEND.length;
+ DMPEND.forEach(function(x,i){p.append(h('div',{class:'pv-i'},h('img',{src:x.url,alt:'Attachment '+(i+1)}),h('button',{type:'button',class:'pv-x','aria-label':'Remove attachment '+(i+1),onclick:function(){DMPEND.splice(i,1);dmPrev()}},'✕')))})}
+function dmFiles(fl){var q=DMUID,a=[].slice.call(fl).filter(function(f){return /^image\//.test(f.type)});if(!q)return;if(!a.length){toast('Please choose an image file');return}
+ var room=6-DMPEND.length;if(a.length>room)toast('Max 6 photos per message');
+ a.slice(0,Math.max(0,room)).forEach(function(f){if(f.size>25e6){toast('Photo too large (max 25 MB)');return}if(f.type==='image/gif'&&f.size>3e5){toast('GIF too large (max 300 KB)');return}
+  chKompres(f,true).then(function(p){if(DMUID!==q||DMPEND.length>=6)return;DMPEND.push(p);dmPrev()},function(){toast('Couldn\'t read image')})})}
+function dmReset(){DMPEND=[];DMREPLY=null;var i=$('#dmInput');if(i)i.value='';dmPrev();dmReplyUi()}
+function dmKirim(){var i=$('#dmInput'),q=DMUID,v=i.value.trim().slice(0,500);if(!q||(!v&&!DMPEND.length))return;
+ var im=DMPEND.splice(0),rp=DMREPLY,t=Date.now();DMREPLY=null;i.value='';dmPrev();dmReplyUi();
+ var antre=im.length?im.map(function(p,k){return{text:k===0?v:'',img:p.url,w:p.w,h:p.h,ts:t+k}}):[{text:v,ts:t}];
+ if(rp)antre[0].rp=rp;
+ var n=0;antre.reduce(function(pr,o){return pr.then(function(){return kirimDM(q,o)}).then(function(){n++})},Promise.resolve()).catch(function(){
+  if(DMUID===q){if(n===0){i.value=v;DMREPLY=rp;dmReplyUi()}DMPEND=im.slice(n);dmPrev()}
+  toast('Message not sent. Make sure you\'re still friends & online.')})}
 function hapusDM(m){var q=DMUID,k=m.k,mine=m.from===S.uid,ops=[D.remove('dms/'+S.uid+'/'+q+'/'+k)];
  if(mine)ops.push(D.remove('dms/'+q+'/'+S.uid+'/'+k));
- if(S.dml&&S.dml[q]&&S.dml[q].ts===m.ts){var rest=Object.keys(DMMSGS).filter(function(x){return x!==k&&DMMSGS[x]&&DMMSGS[x].text}).map(function(x){return DMMSGS[x]}).sort(function(a,b){return a.ts-b.ts}),l=rest[rest.length-1],v=l?{from:l.from,text:String(l.text).slice(0,80),ts:l.ts}:null;
+ if(S.dml&&S.dml[q]&&S.dml[q].ts===m.ts){var rest=Object.keys(DMMSGS).filter(function(x){return x!==k&&DMMSGS[x]&&(DMMSGS[x].text||DMMSGS[x].img)}).map(function(x){return DMMSGS[x]}).sort(function(a,b){return a.ts-b.ts}),l=rest[rest.length-1],v=l?{from:l.from,text:dmRingkas(l),ts:l.ts}:null;
   ops.push(D.set('dmlast/'+S.uid+'/'+q,v));if(mine)ops.push(D.set('dmlast/'+q+'/'+S.uid,v))}
  return Promise.all(ops)}
 function bersihDM(){var q=DMUID;return Promise.all([D.remove('dms/'+S.uid+'/'+q),D.remove('dmlast/'+S.uid+'/'+q)]).then(function(){toast('History deleted for you')})}
-function kirimDM(v){var q=DMUID,msg={from:S.uid,text:v,ts:Date.now()},last={from:S.uid,text:v.slice(0,80),ts:msg.ts};
+function kirimDM(q,o){var msg=Object.assign({from:S.uid},o),last={from:S.uid,text:dmRingkas(msg),ts:msg.ts};
  return D.push('dms/'+S.uid+'/'+q,msg).then(function(k){return Promise.all([D.set('dms/'+q+'/'+S.uid+'/'+k,msg),D.set('dmlast/'+S.uid+'/'+q,last),D.set('dmlast/'+q+'/'+S.uid,last)])}).then(function(){
   if(DEMO)setTimeout(function(){var rp=['Ready! 💪','Okay, let\'s lock in!','Haha yeah','Keep it up 🔥','Update me later'],r={from:q,text:rp[Math.floor(Math.random()*rp.length)],ts:Date.now()};
    D.push('dms/'+S.uid+'/'+q,r).then(function(){D.set('dmlast/'+S.uid+'/'+q,{from:q,text:r.text,ts:r.ts})})},1400)})}
 function waBuka(on){document.body.classList.toggle('wa-room',on)}
-function showGroupChat(){DMUID=null;$('#dmIsi').hidden=true;$('#grupIsi').hidden=S.gid==='_solo';$('#grupKosong').hidden=S.gid!=='_solo';$('#chatGroupBtn').classList.add('active');renderChatPeople();if(S.gid!=='_solo')grup()}
+function showGroupChat(){DMUID=null;dmReset();$('#dmIsi').hidden=true;$('#grupIsi').hidden=S.gid==='_solo';$('#grupKosong').hidden=S.gid!=='_solo';$('#chatGroupBtn').classList.add('active');renderChatPeople();if(S.gid!=='_solo')grup()}
 function chatPasangInfo(){var kp=$('#grupIsi .ch-head');if(kp){kp.classList.add('bisa-info');kp.tabIndex=0;kp.setAttribute('role','button');kp.setAttribute('aria-label','Group info');
   kp.addEventListener('click',function(e){if(!e.target.closest('.wa-back'))sheetGrup()});
   kp.addEventListener('keydown',function(e){if(e.target===kp&&(e.key==='Enter'||e.key===' ')){e.preventDefault();sheetGrup()}})}
  var hm=$('#chatHome');if(hm)hm.onclick=function(){buka('beranda')}}
-function dmPasang(){chatPasangInfo();var g=$('#chatGroupBtn'),f=$('#dmForm'),i=$('#dmInput'),search=$('#chatSearch');if(g)g.onclick=function(){waBuka(true);showGroupChat();if(typeof CHSHOWN!=='undefined')setTimeout(function(){var f=$('#feed');f.scrollTop=f.scrollHeight},60)};$$('#tab-grup .ch-head').forEach(function(x){x.insertBefore(h('button',{type:'button',class:'wa-back','aria-label':'Back to chats',text:'‹',onclick:function(){waBuka(false);showGroupChat()}}),x.firstChild)});var dc=$('#dmClear');if(dc){var cs=0,ct;dc.onclick=function(){if(!DMUID)return;if(!cs){cs=1;dc.textContent='Sure?';ct=setTimeout(function(){cs=0;dc.textContent='Clear'},3500);return}clearTimeout(ct);cs=0;dc.textContent='Clear';bersihDM().catch(function(){toast('Couldn\'t delete history')})}}if(f)f.onsubmit=function(e){e.preventDefault();var v=i.value.trim().slice(0,500);if(!v||!DMUID)return;i.value='';kirimDM(v).catch(function(){i.value=v;toast('Message not sent. Make sure you\'re still friends & online.')})};if(i)i.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();f.requestSubmit()}});if(search)search.oninput=function(){var q=search.value.toLowerCase();$$('.chat-person').forEach(function(b){b.hidden=!b.textContent.toLowerCase().includes(q)})};$('#newChatBtn').onclick=function(){var first=chatPeopleData()[0];if(first)bukaDM(first);else toast('Add a friend by username first')};renderChatPeople()}
+/* ===== tema chat (grup & pribadi), disimpan per perangkat ===== */
+function svgPola(w,hg,isi){return 'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+hg+'">'+isi+'</svg>')+'")'}
+var CHAT_TEMA=[
+ {id:'',nama:'Classic',bg:'#0b141a',bar:'#1f2c33',masuk:'#202c33',keluar:'#005c4b',aksen:'#00a884'},
+ {id:'malam',nama:'Starry Night',bg:'#0b1030',bar:'#151b45',masuk:'#1d2452',keluar:'#4b3fa8',aksen:'#7c6cf0',
+  img:svgPola(160,160,'<g fill="#fff"><circle cx="14" cy="22" r="1.4"/><circle cx="92" cy="12" r=".9" opacity=".6"/><circle cx="140" cy="70" r="1.2" opacity=".8"/><circle cx="52" cy="96" r=".8" opacity=".5"/><circle cx="112" cy="132" r="1.5"/><circle cx="24" cy="146" r=".9" opacity=".6"/><path d="M70 40l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" opacity=".55"/></g>')+',linear-gradient(165deg,#0b1030,#241a55 60%,#3a1f63)'},
+ {id:'sakura',nama:'Sakura',bg:'#2a1424',bar:'#3d1e35',masuk:'#4a2740',keluar:'#a63d6f',aksen:'#e8699d',
+  img:svgPola(130,130,'<g fill="#ffb7d5" opacity=".22"><path id="p" d="M30 18c9 3 11 14 3 22l-3-5-3 5c-8-8-6-19 3-22z"/><path transform="rotate(55 95 80)" d="M95 70c9 3 11 14 3 22l-3-5-3 5c-8-8-6-19 3-22z"/><path transform="rotate(-40 40 105)" d="M40 98c6 2 7 9 2 15l-2-3-2 3c-5-6-4-13 2-15z"/></g>')+',linear-gradient(160deg,#2a1424,#4d2140)'},
+ {id:'laut',nama:'Ocean',bg:'#062a3a',bar:'#0a3a4f',masuk:'#10475c',keluar:'#0b7285',aksen:'#15aabf',
+  img:svgPola(120,48,'<path d="M0 24q30-16 60 0t60 0" fill="none" stroke="#9be7ff" stroke-width="2" opacity=".16"/>')+',linear-gradient(180deg,#0b4259,#062a3a 50%,#03151f)'},
+ {id:'senja',nama:'Sunset',bg:'#2b1533',bar:'#3b1d3f',masuk:'#44244a',keluar:'#b4512f',aksen:'#f08c3a',
+  img:'radial-gradient(circle at 78% 18%,rgba(255,196,110,.55) 0 46px,rgba(255,150,90,.18) 47px,transparent 130px),linear-gradient(180deg,#2b1533,#6a2748 55%,#8f3d35 80%,#3a1a2a)'},
+ {id:'matcha',nama:'Matcha',bg:'#17230f',bar:'#243518',masuk:'#2c3f1f',keluar:'#5c7c32',aksen:'#8ab04a',
+  img:svgPola(110,110,'<g fill="#cfe8a0" opacity=".14"><path d="M20 34C20 18 32 12 44 14C46 28 36 38 20 34z"/><path d="M68 92C62 78 70 68 82 66C90 78 84 90 68 92z"/></g>')+',linear-gradient(160deg,#17230f,#2a3d1a)'},
+ {id:'arcade',nama:'Neon Arcade',bg:'#0d0221',bar:'#1a0b38',masuk:'#241047',keluar:'#8a1c7c',aksen:'#f72585',
+  img:svgPola(36,36,'<path d="M36 0H0V36" fill="none" stroke="#4cc9f0" stroke-width="1" opacity=".2"/>')+',linear-gradient(180deg,#0d0221,#1d0b45 70%,#45104f)'}];
+function temaChatAktif(){var v='';try{v=localStorage.getItem('lk-chat-tema')||''}catch(e){}return CHAT_TEMA.some(function(t){return t.id===v})?v:''}
+function pakaiTemaChat(id){var tab=$('#tab-grup');if(id)tab.setAttribute('data-ct',id);else tab.removeAttribute('data-ct')}
+function pasangCssTemaChat(){var css=CHAT_TEMA.filter(function(t){return t.id}).map(function(t){var s='#tab-grup[data-ct="'+t.id+'"]';
+  return s+'{--wa-bg:'+t.bg+';--wa-bar:'+t.bar+';--wa-in:'+t.masuk+';--wa-out:'+t.keluar+';--wa-green:'+t.aksen+'}'+
+   s+' .chat-main .feed{background-color:'+t.bg+'!important;background-image:'+t.img+'!important;background-position:0 0!important;background-size:auto!important}'}).join('');
+ document.head.append(h('style',{text:css}))}
+function sheetTemaChat(){var box=h('div',{class:'ct-grid'});
+ function isi(){var aktif=temaChatAktif();box.replaceChildren();CHAT_TEMA.forEach(function(t){
+  var lihat=h('span',{class:'ct-lihat'},h('i'),h('i'));lihat.style.backgroundColor=t.bg;if(t.img)lihat.style.backgroundImage=t.img;lihat.children[0].style.background=t.masuk;lihat.children[1].style.background=t.keluar;
+  box.append(h('button',{type:'button',class:'ct-opsi','aria-pressed':String(aktif===t.id),onclick:function(){try{localStorage.setItem('lk-chat-tema',t.id)}catch(e){}pakaiTemaChat(t.id);isi()}},lihat,h('b',{text:t.nama})))})}
+ isi();lkUI.sheet('Chat theme 🎨',box,'temachat')}
+function pasangTemaChat(){pasangCssTemaChat();pakaiTemaChat(temaChatAktif());
+ $$('#tab-grup .ch-head').forEach(function(x){var b=h('button',{type:'button',class:'ct-btn','aria-label':'Chat theme',title:'Chat theme',text:'🎨',onclick:function(e){e.stopPropagation();sheetTemaChat()},onkeydown:function(e){e.stopPropagation()}});
+  var clr=x.querySelector('#dmClear');if(clr){clr.style.marginLeft='0';b.style.marginLeft='auto';x.insertBefore(b,clr)}else x.append(b)})}
+function dmPasang(){chatPasangInfo();pasangTemaChat();var g=$('#chatGroupBtn'),f=$('#dmForm'),i=$('#dmInput'),search=$('#chatSearch');if(g)g.onclick=function(){waBuka(true);showGroupChat();if(typeof CHSHOWN!=='undefined')setTimeout(function(){var f=$('#feed');f.scrollTop=f.scrollHeight},60)};$$('#tab-grup .ch-head').forEach(function(x){x.insertBefore(h('button',{type:'button',class:'wa-back','aria-label':'Back to chats',text:'‹',onclick:function(){waBuka(false);showGroupChat()}}),x.firstChild)});var dc=$('#dmClear');if(dc){var cs=0,ct;dc.onclick=function(){if(!DMUID)return;if(!cs){cs=1;dc.textContent='Sure?';ct=setTimeout(function(){cs=0;dc.textContent='Clear'},3500);return}clearTimeout(ct);cs=0;dc.textContent='Clear';bersihDM().catch(function(){toast('Couldn\'t delete history')})}}if(f)f.onsubmit=function(e){e.preventDefault();dmKirim()};var fi=$('#dmFile'),dc2=$('#dmIsi');$('#dmLampir').onclick=function(){fi.click()};fi.onchange=function(){dmFiles(fi.files);fi.value=''};i.addEventListener('paste',function(e){var fl=e.clipboardData&&e.clipboardData.files;if(fl&&fl.length){e.preventDefault();dmFiles(fl)}});dc2.addEventListener('dragover',function(e){if(e.dataTransfer&&[].indexOf.call(e.dataTransfer.types,'Files')>=0)e.preventDefault()});dc2.addEventListener('drop',function(e){if(e.dataTransfer&&e.dataTransfer.files.length){e.preventDefault();dmFiles(e.dataTransfer.files)}});if(i)i.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();f.requestSubmit()}});if(search)search.oninput=function(){var q=search.value.toLowerCase();$$('.chat-person').forEach(function(b){b.hidden=!b.textContent.toLowerCase().includes(q)})};$('#newChatBtn').onclick=function(){var first=chatPeopleData()[0];if(first)bukaDM(first);else toast('Add a friend by username first')};renderChatPeople()}
 
 /* ============ profil ============ */
-function profileSave(){ls('lk-profile-'+S.uid,S.profile||{});}
-function profileImage(file,kind){if(!file||!/^image\//.test(file.type))return;var r=new FileReader();r.onload=function(){var av0=kind==='avatar';kecilkan(r.result,av0?256:720,av0?.82:.68,av0).then(function(u){S.profile=S.profile||{};S.profile[kind]=u;profileSave();profilSync();profil();render();toast(kind==='bg'?'Profile background updated':'Profile photo updated')}).catch(function(){toast('Couldn\'t process photo')})};r.readAsDataURL(file)}
+function profileSave(){var p=S.profile||{};if(p.bg&&p.bg.length>200000&&p.bg.indexOf('data:image/gif')===0){p=Object.assign({},p);delete p.bg}ls('lk-profile-'+S.uid,p);}
+/* GIF besar tidak disalin ke localStorage (kuotanya kecil); dimuat lagi dari database saat masuk */
+function profileGif(file){if(file.size>3e6){toast('GIF too large (max 3 MB)');return}var r=new FileReader();r.onload=function(){var u=r.result,uid=S.uid;toast('Uploading GIF…');
+ D.set('users/'+uid+'/bg',u).then(function(){if(S.uid!==uid)return;S.me.bg=u;S.profile=S.profile||{};S.profile.bg=u;profileSave();profil();render();toast('Profile background updated')}).catch(function(){toast('GIF upload failed. Check your connection & database rules.')})};
+ r.onerror=function(){toast('Couldn\'t read GIF')};r.readAsDataURL(file)}
+function profileImage(file,kind){if(!file||!/^image\//.test(file.type))return;if(kind==='bg'&&file.type==='image/gif'){profileGif(file);return}var r=new FileReader();r.onload=function(){var av0=kind==='avatar';kecilkan(r.result,av0?256:720,av0?.82:.68,av0).then(function(u){S.profile=S.profile||{};S.profile[kind]=u;profileSave();profilSync();profil();render();toast(kind==='bg'?'Profile background updated':'Profile photo updated')}).catch(function(){toast('Couldn\'t process photo')})};r.readAsDataURL(file)}
 function profil(){
  var p=S.profile||{},N=30,sum=0,aktif=0,t=dayKey();
  for(var i=0;i<N;i++){var v=myLog(dayAdd(t,-i));sum+=v;if(v>0)aktif++}
@@ -2005,14 +2069,23 @@ function lset(k,v){try{localStorage.setItem(k,v);return true}catch(e){return fal
 /* ---------- latar ---------- */
 var CUS_MAX=6;
 function latarSekarang(){return (+lget('to_latar')||0)%3}
-function latarCustom(){var a=null;try{a=JSON.parse(lget('to_latar_c')||'[]')}catch(e){}return Array.isArray(a)?a.filter(function(u){return typeof u==='string'&&u.indexOf('data:image/')===0}):[]}
+function latarCustom(){var a=null;try{a=JSON.parse(lget('to_latar_c')||'[]')}catch(e){}return Array.isArray(a)?a.filter(function(u){return typeof u==='string'&&(u.indexOf('data:image/')===0||u.indexOf('idb:')===0)}):[]}
+var GIFL={},GIF_MAX=20e6;
+function srcLatar(u){return u.indexOf('idb:')===0?(GIFL[u]||''):u}
+function gifDb(mode,fn){return new Promise(function(ok,no){var o=indexedDB.open('lk-latar',1);o.onupgradeneeded=function(){o.result.createObjectStore('gif')};o.onerror=function(){no(o.error)};
+ o.onsuccess=function(){var db=o.result,t=db.transaction('gif',mode),r=fn(t.objectStore('gif'));t.oncomplete=function(){db.close();ok(r&&r.result)};t.onerror=t.onabort=function(){db.close();no(t.error)}}})}
+function muatGif(){return Promise.all(latarCustom().filter(function(u){return u.indexOf('idb:')===0}).map(function(u){return gifDb('readonly',function(st){return st.get(u)}).then(function(b){if(b)GIFL[u]=URL.createObjectURL(b)})})).then(function(){pasangLatar()}).catch(function(){})}
+function tambahGif(f,grid){
+ if(latarCustom().length>=CUS_MAX){T('Reached the limit of '+CUS_MAX+' images.');return}
+ var key='idb:'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+ gifDb('readwrite',function(st){return st.put(f,key)}).then(function(){GIFL[key]=URL.createObjectURL(f);tambahU(key,grid)}).catch(function(){T('Couldn\'t save GIF (browser storage full or blocked).')})}
 function simpanCustom(a){return lset('to_latar_c',JSON.stringify(a))}
 function latarPilihan(){var v=lget('to_latar_sel');if(v&&/^[bc]\d+$/.test(v)){var i=+v.slice(1);if(v[0]==='b'&&i<3)return v;if(v[0]==='c'&&i<latarCustom().length)return v}return 'b'+latarSekarang()}
 function tulisPilihan(v){lset('to_latar_sel',v)}
 function pasangLatar(sel){
  if(!bg)return;if(typeof sel!=='string')sel=latarPilihan();
  var cus=bg.querySelector('i.cus');
- if(sel[0]==='c'){var u=latarCustom()[+sel.slice(1)];if(u){if(!cus){cus=document.createElement('i');cus.className='cus';bg.appendChild(cus)}cus.style.backgroundImage='url("'+u+'")';sel=null}else sel='b0'}
+ if(sel[0]==='c'){var u=latarCustom()[+sel.slice(1)];if(u){if(!cus){cus=document.createElement('i');cus.className='cus';bg.appendChild(cus)}var src=srcLatar(u);cus.style.backgroundImage=src?'url("'+src+'")':'none';sel=null}else sel='b0'}
  [].forEach.call(bg.children,function(c,i){if(c.classList.contains('cus'))c.classList.toggle('on',sel===null);else c.classList.toggle('on',sel!==null&&sel==='b'+i)});
 }
 function T(m){if(window.lkUI)lkUI.toast(m)}
@@ -2024,9 +2097,9 @@ function tambahU(u,grid){var a=latarCustom();
 function tambahGambar(inp,grid){
  var f=inp.files&&inp.files[0];inp.value='';if(!f)return;
  if(!/^image\//.test(f.type)){T('Please choose an image.');return}
- if(f.type==='image/gif'&&f.size>1500000){T('GIF too large (max 1.5 MB). Try a smaller one.');return}
+ if(f.type==='image/gif'){if(f.size>GIF_MAX){T('GIF too large (max 20 MB). Try a smaller one.');return}tambahGif(f,grid);return}
  var rd=new FileReader();
- rd.onload=function(){if(f.type==='image/gif'){tambahU(rd.result,grid);return}var im=new Image();
+ rd.onload=function(){var im=new Image();
   im.onload=function(){
    var m=1280,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');
    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
@@ -2049,9 +2122,9 @@ function isiGrid(grid){
  for(var i=0;i<3;i++){var el=bg&&bg.children[i];grid.appendChild(thumb('b'+i,'Background '+(i+1),el?getComputedStyle(el).backgroundImage:'none'))}
  cus.forEach(function(u,i){
   var w=document.createElement('div');w.className='ltw';
-  w.appendChild(thumb('c'+i,'Custom background '+(i+1),'url("'+u+'")'));
+  w.appendChild(thumb('c'+i,'Custom background '+(i+1),'url("'+srcLatar(u)+'")'));
   var x=document.createElement('button');x.type='button';x.className='ltx';x.textContent='×';x.setAttribute('aria-label','Delete custom background '+(i+1));
-  x.addEventListener('click',function(){var a=latarCustom(),pil=latarPilihan();a.splice(i,1);simpanCustom(a);
+  x.addEventListener('click',function(){var a=latarCustom(),pil=latarPilihan();if(a[i]&&a[i].indexOf('idb:')===0)gifDb('readwrite',function(st){return st.delete(u)}).catch(function(){});a.splice(i,1);simpanCustom(a);
    if(pil==='c'+i)tulisPilihan('b0');else if(pil[0]==='c'&&+pil.slice(1)>i)tulisPilihan('c'+(+pil.slice(1)-1));
    pasangLatar();isiGrid(grid)});
   w.appendChild(x);grid.appendChild(w)});
@@ -2071,12 +2144,12 @@ function latarBuka(){
  var tema=baris('Theme',[['hijau','🌿 Green'],['gelap','🌙 Dark']],function(){return lget('lk-tema')||'hijau'},function(v){lset('lk-tema',v);root.setAttribute('data-tema',v);var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',v==='gelap'?'#0b0d10':'#12261A')});
  var fon=baris('Font',[['serif','Serif'],['sans','Sans']],function(){return lget('lk-font')||'serif'},function(v){lset('lk-font',v);root.setAttribute('data-font',v)});
  var sua=baris('Sounds (chat & pomodoro)',[['on','🔔 On'],['off','🔕 Muted']],function(){return window.LKsnd&&LKsnd.muted()?'off':'on'},function(v){if(window.LKsnd){LKsnd.set(v==='off');if(v==='on')LKsnd.ding()}});
- var p=document.createElement('p');p.textContent='Background: tap an image to use it. You can add your own photos or GIFs (max. '+CUS_MAX+', GIF up to 1.5 MB).';
+ var p=document.createElement('p');p.textContent='Background: tap an image to use it. You can add your own photos or GIFs (max. '+CUS_MAX+', GIF up to 20 MB).';
  var grid=document.createElement('div');grid.className='ltgrid';
  box.append(tema,fon,sua,p,grid);isiGrid(grid);lkUI.sheet('Appearance 🖼️',box,'latar');
 }
 window.LGlatar={buka:latarBuka};
-pasangLatar();
+pasangLatar();muatGif();
 
 /* ---------- bar bawah ---------- */
 /* peta pembiasan tepi lensa (Chrome/Android) */
@@ -2592,5 +2665,30 @@ html[data-tema="gelap"] input[type=checkbox],html[data-tema="gelap"] input[type=
 html[data-tema="gelap"] #pulau .pl-aksi .pl-mulai{background:#f2f2f2!important;color:#111214!important}
 html[data-tema="gelap"] .task-stat.done .task-stat-icon,html[data-tema="gelap"] .done-list .task-list-icon{background:rgba(255,255,255,.16)!important;color:#f2f2f2!important}
 
+/* pesan pribadi: balas & foto */
+#dmReply{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);background:rgba(255,255,255,.06);font-size:12px}
+#dmReply[hidden],#dmPrev[hidden]{display:none}
+#dmReply .rq{flex:1;min-width:0;border-left:3px solid #ffd233;padding-left:8px}
+#dmReply b{display:block;color:#ffd233;font-size:11px}
+#dmReply span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
+#dmReply button{background:none;border:0;color:inherit;font-size:16px;cursor:pointer;padding:4px 8px}
+.dm-bubble .rp{display:block;width:100%;margin:0 0 5px;padding:5px 8px;border:0;border-left:3px solid #ffd233;border-radius:8px;background:rgba(0,0,0,.24);font:inherit;font-size:12px;line-height:1.3;color:inherit;text-align:left;cursor:pointer}
+.dm-bubble .rp b{display:block;font-size:11px;color:#ffd233}
+.dm-bubble .rp span{display:block;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+#tab-grup .dm-bubble.has-img,.dm-bubble.has-img{width:min(76%,300px);padding:3px 3px 5px!important}
+.dm-bubble.has-img .tx{display:block;padding:5px 7px 0}
+.dm-bubble.has-img small{padding:0 7px}
+.dm-bubble.hit{animation:hit 1.6s}
+#dmForm textarea{min-width:0}
+/* tema chat */
+.ct-btn{flex:none;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);font-size:17px;cursor:pointer}
+#tab-grup .ch-head.bisa-info .ct-btn{margin-left:auto}
+#tab-grup .ch-head.bisa-info:after{margin-left:4px!important}
+.ct-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+.ct-opsi{display:grid;gap:6px;padding:5px;border:2px solid transparent;border-radius:16px;background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.ct-opsi[aria-pressed=true]{border-color:#fff;background:rgba(255,255,255,.1)}
+.ct-lihat{display:flex;flex-direction:column;justify-content:center;gap:7px;height:112px;padding:10px;border-radius:12px;overflow:hidden}
+.ct-lihat i{display:block;width:62%;height:18px;border-radius:9px}
+.ct-lihat i+i{align-self:flex-end}
 </style>
 </body></html>
