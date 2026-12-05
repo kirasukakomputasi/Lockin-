@@ -1220,7 +1220,8 @@ function sheetProfilTeman(uid,fb){var fcount=h('div',{class:'profile-stat'},h('b
  D.get('friendReqs/'+uid+'/'+S.uid).then(function(v){if(v&&!S.friends[uid]){req=true;aktif2()}}).catch(function(){});
 
  D.get('users/'+uid).then(function(u){u=u||{};if(typeof u.fcount==='number')fcount.firstChild.textContent=u.fcount;if(u.avatar){AVC[uid]=u.avatar;pa.replaceChildren(h('img',{src:u.avatar,alt:'Photo '+nm}))}
-  if(u.bg)cover.style.backgroundImage='linear-gradient(180deg,rgba(5,12,8,.05),rgba(5,12,8,.2) 48%,rgba(5,12,8,.9)),url("'+u.bg+'")';
+  var pasangCover=function(x){cover.style.backgroundImage='linear-gradient(180deg,rgba(5,12,8,.05),rgba(5,12,8,.2) 48%,rgba(5,12,8,.9)),url("'+x+'")'},ub=u.bg?bgUrl(u.bg,pasangCover):'';
+  if(ub)pasangCover(ub);
   else cover.style.backgroundImage='linear-gradient(135deg,#315c40,#0b1710)';
   if(u.username&&!sub.textContent)sub.textContent='@'+u.username;
   note.textContent=u.bio||'No bio yet.';render()}).catch(function(){note.textContent='Couldn\'t load profile.'})}
@@ -1305,7 +1306,7 @@ function muatProfil(u){D.get('users/'+S.uid).then(function(p){
  D.set('users/'+S.uid,me).then(function(){S.me=me;selesaiMasuk()}).catch(function(e){tampil('gate');$('#gateErr').textContent='Couldn\'t save profile: '+(e&&e.message||e)});
 }).catch(function(e){tampil('gate');$('#gateErr').textContent='Couldn\'t read database: '+(e&&e.message||e)})}
 function tampil(w){['gate'].forEach(function(i){$('#'+i).hidden=w!=='gate'});['top','app','dock','pulau'].forEach(function(i){$('#'+i).hidden=w==='gate'});}
-function selesaiMasuk(){tampil('app');S.ready=true;S.profile=ls('lk-profile-'+S.uid)||{};['avatar','bg','bio'].forEach(function(k){if(!S.profile[k]&&S.me&&S.me[k])S.profile[k]=S.me[k]});setTimeout(normalisasiProfil,0);
+function selesaiMasuk(){tampil('app');S.ready=true;S.profile=ls('lk-profile-'+S.uid)||{};['avatar','bg','bio'].forEach(function(k){if(!S.profile[k]&&S.me&&S.me[k])S.profile[k]=S.me[k]});if(S.me&&S.me.bg&&(bigTanda(S.me.bg)||bigTanda(S.profile.bg)))S.profile.bg=S.me.bg;setTimeout(normalisasiProfil,0);
  if(!S.me.username)setTimeout(pilihUsername,0);
  D.set('groups/_solo/meta',{name:'No group',owner:S.uid});D.set('groups/_solo/members/'+S.uid,{name:S.me.name,color:S.me.color});
  D.on('mine/'+S.uid+'/groups',function(v){S.groups=v||{};S.groupsReady=true;var ids=Object.keys(S.groups);if(!S.gid||!S.groups[S.gid]){S.gid=ls('lk-gid');if(!S.gid||!S.groups[S.gid])S.gid=ids[0]||'_solo';}
@@ -1406,7 +1407,7 @@ function beranda(){var h0=new Date().getHours();$('#sapa').textContent=(h0<11?'G
    x.p.n?h('div',{},h('div',{class:'mt'},h('span',{text:'Tasks'}),h('b',{text:x.p.d+'/'+x.p.n+' done'})),h('div',{class:'bar st'},h('i',{class:'ok',style:'width:'+pc+'%'}),h('i',{class:'wt',style:'width:'+(x.p.pend/x.p.n*100)+'%'}))):null,
    x.p.n?ul:null,x.p.n>4?h('div',{class:'more',text:'+'+(x.p.n-4)+' more'}):null,
    h('div',{class:'mem-actions'},isMe?h('button',{class:'btn gh sm mem-setor',onclick:sheetSetor,text:'📤 Share progress'}):null,(!isMe&&(S.gid!=='_solo')&&(!x.p.n||x.p.open))?h('button',{class:'btn gh sm',onclick:function(){colek(m)},text:'👋 Poke'}):null));
-  var lb=isMe?(S.profile&&S.profile.bg):BGC[m.uid];if(lb){card.classList.add('has-bg');var tn=document.documentElement.getAttribute('data-tema')==='gelap'?'8,8,10':'7,24,13';card.style.backgroundImage='linear-gradient(180deg,rgba('+tn+',.42),rgba('+tn+',.84)),url(\"'+lb+'\")'}
+  var lb=bgUrl(isMe?(S.profile&&S.profile.bg):BGC[m.uid]);if(lb){card.classList.add('has-bg');var tn=document.documentElement.getAttribute('data-tema')==='gelap'?'8,8,10':'7,24,13';card.style.backgroundImage='linear-gradient(180deg,rgba('+tn+',.42),rgba('+tn+',.84)),url(\"'+lb+'\")'}
   bd.append(card)});}
 function alertTugas(){return h('div',{class:'alert'},h('span',{class:'e',text:'⚠️'}),h('div',{},h('b',{text:'You have no tasks today'}),h('span',{text:'Write at least one to-do before you start focusing.'})),h('button',{class:'btn sm',onclick:function(){buka('tugas');setTimeout(function(){$('#inpTugas').focus()},50)},text:'Add'}))}
 /* ============ tugas kolaboratif: status + persetujuan teman (tahap 2) ============ */
@@ -1797,18 +1798,43 @@ function dmPasang(){chatPasangInfo();pasangTemaChat();var g=$('#chatGroupBtn'),f
 
 /* ============ profil ============ */
 function profileSave(){var p=S.profile||{};if(p.bg&&p.bg.length>200000&&p.bg.indexOf('data:image/gif')===0){p=Object.assign({},p);delete p.bg}ls('lk-profile-'+S.uid,p);}
-/* GIF besar tidak disalin ke localStorage (kuotanya kecil); dimuat lagi dari database saat masuk */
-function profileGif(file){if(file.size>3e6){toast('GIF too large (max 3 MB)');return}var r=new FileReader();r.onload=function(){var u=r.result,uid=S.uid;toast('Uploading GIF…');
- D.set('users/'+uid+'/bg',u).then(function(){if(S.uid!==uid)return;S.me.bg=u;S.profile=S.profile||{};S.profile.bg=u;profileSave();profil();render();toast('Profile background updated')}).catch(function(){toast('GIF upload failed. Check your connection & database rules.')})};
- r.onerror=function(){toast('Couldn\'t read GIF')};r.readAsDataURL(file)}
-function profileImage(file,kind){if(!file||!/^image\//.test(file.type))return;if(kind==='bg'&&file.type==='image/gif'){profileGif(file);return}var r=new FileReader();r.onload=function(){var av0=kind==='avatar';kecilkan(r.result,av0?256:720,av0?.82:.68,av0).then(function(u){S.profile=S.profile||{};S.profile[kind]=u;profileSave();profilSync();profil();render();toast(kind==='bg'?'Profile background updated':'Profile photo updated')}).catch(function(){toast('Couldn\'t process photo')})};r.readAsDataURL(file)}
+/* GIF background profil.
+   <= 3 MB: disimpan langsung di users/{uid}/bg (tidak disalin ke localStorage).
+   > 3 MB (maks. 10 MB): dipecah ke bggif/{uid}/{id}/{n}; users/{uid}/bg hanya berisi penanda. Diunduh sekali lalu di-cache di IndexedDB.
+   Perlu database rule untuk "bggif". */
+var BIG={},BIGMUAT={},BIGSIBUK=false,BIGPOTONG=2e6;
+function bigTanda(v){var m=/^https:\/\/lk-gif\.invalid\/([A-Za-z0-9_-]+)\/([a-z0-9]+)\/(\d{1,2})$/.exec(v||'');return m?{uid:m[1],id:m[2],n:+m[3]}:null}
+function bigDb(mode,fn){return new Promise(function(ok,no){var o=indexedDB.open('lk-profgif',1);o.onupgradeneeded=function(){o.result.createObjectStore('g')};o.onerror=function(){no(o.error)};
+ o.onsuccess=function(){var db=o.result,t=db.transaction('g',mode),r=fn(t.objectStore('g'));t.oncomplete=function(){db.close();ok(r&&r.result)};t.onerror=t.onabort=function(){db.close();no(t.error)}}})}
+function bigSimpan(uid,blob){return bigDb('readwrite',function(st){return st.put(blob,uid)}).catch(function(){})}
+function bigAmbil(v,t){return bigDb('readonly',function(st){return st.get(t.uid)}).catch(function(){}).then(function(c){if(c&&c.tanda===v)return c.blob;
+ var bagian=[],pr=Promise.resolve();for(var i=0;i<t.n;i++)(function(i){pr=pr.then(function(){return D.get('bggif/'+t.uid+'/'+t.id+'/'+i)}).then(function(x){if(typeof x!=='string')throw new Error('hilang');bagian.push(x)})})(i);
+ return pr.then(function(){var u=bagian.join(''),awal='data:image/gif;base64,';if(u.indexOf(awal)!==0)throw new Error('format');var bin=atob(u.slice(awal.length)),a=new Uint8Array(bin.length);for(var j=0;j<bin.length;j++)a[j]=bin.charCodeAt(j);
+  var blob=new Blob([a],{type:'image/gif'});bigSimpan(t.uid,{tanda:v,blob:blob});return blob})})}
+/* alamat yang bisa dipakai di CSS; '' selama masih diunduh */
+function bgUrl(v,siap){var t=bigTanda(v);if(!t)return v||'';if(BIG[v])return BIG[v];
+ if(!BIGMUAT[v])BIGMUAT[v]=bigAmbil(v,t).then(function(blob){BIG[v]=URL.createObjectURL(blob);profil();render();return BIG[v]}).catch(function(){setTimeout(function(){delete BIGMUAT[v]},60000);return ''});
+ if(siap)BIGMUAT[v].then(function(u){if(u)siap(u)});return ''}
+function bigHapus(v){var t=bigTanda(v);if(t&&t.uid===S.uid)D.remove('bggif/'+t.uid+'/'+t.id).catch(function(){})}
+function bigPasang(u){var lama=S.me.bg;S.me.bg=u;S.profile=S.profile||{};S.profile.bg=u;profileSave();profil();render();if(lama!==u)bigHapus(lama);toast('Profile background updated')}
+function profileGif(file){if(file.size>10e6){toast('GIF too large (max 10 MB)');return}if(BIGSIBUK){toast('Another GIF is still uploading');return}BIGSIBUK=true;
+ var uid=S.uid,r=new FileReader(),selesai=function(){BIGSIBUK=false};
+ r.onerror=function(){selesai();toast('Couldn\'t read GIF')};
+ r.onload=function(){var u='data:image/gif;base64,'+String(r.result).split(',')[1];toast('Uploading GIF…');
+  if(file.size<=3e6){D.set('users/'+uid+'/bg',u).then(function(){selesai();if(S.uid===uid)bigPasang(u)}).catch(function(){selesai();toast('GIF upload failed. Check your connection & database rules.')});return}
+  var id=Date.now().toString(36)+rid(4,'abcdefghjkmnpqrstuvwxyz'),n=Math.ceil(u.length/BIGPOTONG),akar='bggif/'+uid+'/'+id,tanda='https://lk-gif.invalid/'+uid+'/'+id+'/'+n,pr=Promise.resolve();
+  for(var i=0;i<n;i++)(function(i){pr=pr.then(function(){toast('Uploading GIF… '+(i+1)+'/'+n);return D.set(akar+'/'+i,u.slice(i*BIGPOTONG,(i+1)*BIGPOTONG))})})(i);
+  pr.then(function(){return D.set('users/'+uid+'/bg',tanda)}).then(function(){selesai();if(S.uid!==uid)return;BIG[tanda]=URL.createObjectURL(file);bigSimpan(uid,{tanda:tanda,blob:file});bigPasang(tanda)})
+   .catch(function(){selesai();D.remove(akar).catch(function(){});toast('Upload failed. GIFs over 3 MB need the "bggif" database rule.')})};
+ r.readAsDataURL(file)}
+function profileImage(file,kind){if(!file||!/^image\//.test(file.type))return;if(kind==='bg'&&file.type==='image/gif'){profileGif(file);return}var r=new FileReader();r.onload=function(){var av0=kind==='avatar';kecilkan(r.result,av0?256:720,av0?.82:.68,av0).then(function(u){S.profile=S.profile||{};if(kind==='bg')bigHapus(S.profile.bg);S.profile[kind]=u;profileSave();profilSync();profil();render();toast(kind==='bg'?'Profile background updated':'Profile photo updated')}).catch(function(){toast('Couldn\'t process photo')})};r.readAsDataURL(file)}
 function profil(){
  var p=S.profile||{},N=30,sum=0,aktif=0,t=dayKey();
  for(var i=0;i<N;i++){var v=myLog(dayAdd(t,-i));sum+=v;if(v>0)aktif++}
  var today=myLog(t),name=S.me.name||'You',bio=p.bio||'Add a short bio here';
  $('#profileName').textContent=name;$('#profileInitial').textContent=name.trim().charAt(0).toUpperCase()||'?';$('#profileBio').textContent=bio;$('#profileBioNote').textContent=bio;
  $('#profileToday').textContent=fmt(today);$('#profileTotal').textContent=fmt(sum);$('#profileActive').textContent=aktif+' days';$('#profileFriends').textContent=Object.keys(S.friends||{}).length;
- var cover=$('#profileCover');cover.style.backgroundImage=p.bg?'linear-gradient(180deg,rgba(5,12,8,.05),rgba(5,12,8,.2) 48%,rgba(5,12,8,.9)),url("'+p.bg+'")':'linear-gradient(135deg,#315c40,#0b1710)';
+ var cover=$('#profileCover');var pbg=bgUrl(p.bg);cover.style.backgroundImage=pbg?'linear-gradient(180deg,rgba(5,12,8,.05),rgba(5,12,8,.2) 48%,rgba(5,12,8,.9)),url("'+pbg+'")':'linear-gradient(135deg,#315c40,#0b1710)';
  var im=$('#profileAvatarImg'),ini=$('#profileInitial');if(p.avatar){im.src=p.avatar;im.hidden=false;ini.hidden=true}else{im.hidden=true;ini.hidden=false}
  riwayat();
 }
@@ -1910,7 +1936,7 @@ function karakterKartu(){var src=document.querySelector('#kbBesar .kb-svg')||doc
  return new Promise(function(ok){var im=new Image();im.onload=function(){ok(im)};im.onerror=function(){ok(null)};im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(n))})}
 function dalamPeriode(d,p){var t=dayKey();return p==='today'?d===t:p==='7'?d>=dayAdd(t,-6)&&d<=t:true}
 function namaGrupKartu(){return (S.gid!=='_solo'&&S.meta&&S.meta.name)||'Lock In UTBK'}
-function kartu(judul,grp,per){per=per||'all';var LP={today:'TODAY','7':'7 DAYS',all:'ALL TIME'}[per];var W=1080,H=1440,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),profile=S.profile||{},bg=profile.shareBg||profile.bg||'',avatar=profile.shareAvatar||profile.avatar||'',F='Roboto, "Helvetica Neue", Arial, sans-serif';
+function kartu(judul,grp,per){per=per||'all';var LP={today:'TODAY','7':'7 DAYS',all:'ALL TIME'}[per];var W=1080,H=1440,c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d'),profile=S.profile||{},bg=profile.shareBg||bgUrl(profile.bg),avatar=profile.shareAvatar||profile.avatar||'',F='Roboto, "Helvetica Neue", Arial, sans-serif';
  function load(u){return new Promise(function(ok){if(!u)return ok(null);var im=new Image();im.onload=function(){ok(im)};im.onerror=function(){ok(null)};im.src=u})}
  function cover(im,dx,dy,dw,dh){var k=Math.max(dw/im.width,dh/im.height),w=dw/k,hh=dh/k;x.drawImage(im,(im.width-w)/2,(im.height-hh)/2,w,hh,dx,dy,dw,dh)}
  function teks(t,px,py,size,weight,color,align,max){x.font=weight+' '+size+'px '+F;x.fillStyle=color;x.textAlign=align||'left';x.textBaseline='alphabetic';if(max)x.fillText(t,px,py,max);else x.fillText(t,px,py)}
